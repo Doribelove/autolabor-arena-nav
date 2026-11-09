@@ -1,5 +1,6 @@
 """Original-image detector backends. Camera geometry/fusion stays on CPU."""
 import hashlib
+import json
 import re
 import shlex
 import subprocess
@@ -70,7 +71,7 @@ class BpuViewsDetector:
             if log_path:
                 Path(log_path).parent.mkdir(parents=True,exist_ok=True)
                 self.log = Path(log_path).open('a')
-            self.process = subprocess.Popen(ssh+[shlex.join(['python3','-B','-u',board+'/'+self.worker_script])],
+            self.process = subprocess.Popen(ssh+[shlex.join(['python3','-B','-u',board+'/'+self.worker_script,*self.worker_arguments(board)])],
                 stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=self.log,bufsize=0)
             ready, payload = receive(self.process.stdout,timeout=15)
             if payload or ready.get('ready') is not True or ready.get('model_sha256') != self.model_sha256:
@@ -92,7 +93,10 @@ class BpuViewsDetector:
             rows.append(dict(camera=name,bytes=len(data),size=list(image.shape[1::-1]),
                              sha256=hashlib.sha256(data).hexdigest()))
         begin = time.monotonic()
-        send(self.process.stdin,dict(source_id=source_id,views=rows,confidence=self.confidence),b''.join(chunks),timeout=3)
+        request = dict(source_id=source_id,views=rows,confidence=self.confidence)
+        if getattr(self, 'allowed_class_ids', None) is not None:
+            request['class_ids'] = self.allowed_class_ids
+        send(self.process.stdin,request,b''.join(chunks),timeout=3)
         header, payload = receive(self.process.stdout,timeout=5)
         if (payload or header.get('source_id') != source_id or header.get('model_sha256') != self.model_sha256
                 or set(header.get('results',{})) != set(images)):
@@ -103,6 +107,9 @@ class BpuViewsDetector:
             timing[name] = row['timing']
         self.last_roundtrip_ms = (time.monotonic()-begin)*1000
         return results,timing
+
+    def worker_arguments(self, board):
+        return []
 
     def convert_boxes(self, boxes):
         return [dict(class_id=0,class_name='trash',confidence=score,bbox=[x0,y0,x1,y1])
@@ -131,6 +138,7 @@ class FcosViewsDetector(BpuViewsDetector):
     names = dict(enumerate(CLASS_NAMES))
     worker_script = 'bev_fcos_worker.py'
     extra_files = ('distribution/j6m_bpu_navigation/surround/fcos_image.py',
+                   'distribution/j6m_bpu_navigation/surround/fcos_decode.py',
                    'experiments/j6m_bpu_20260905/tools/resident_fcos.py',
                    'experiments/j6m_bpu_20260905/tools/decode_fcos_demo.py',
                    'experiments/j6m_bpu_20260905/tools/live_protocol.py')
@@ -144,3 +152,58 @@ class FcosViewsDetector(BpuViewsDetector):
         return [dict(class_id=int(label), class_name=self.names[int(label)],
                      confidence=score, bbox=[x0,y0,x1,y1])
                 for x0,y0,x1,y1,score,label in boxes]
+
+
+class SelftestFcosViewsDetector(FcosViewsDetector):
+    """Task profile for the trained six-class or original COCO FCOS BPU model."""
+    model_name = 'FCOS-EfficientNet-B3 / self-test bottle + person baseline / J6M BPU'
+
+    def __init__(self, log_path=None, profile_path=None):
+        profile_path=Path(profile_path)if profile_path else ROOT/'config/selftest_fcos.json'
+        profile = json.loads(profile_path.read_text())
+        self.names = {int(k): v for k, v in profile['active_classes'].items()}
+        self.output_confidence = float(profile['confidence'])
+        self.class_confidence_thresholds = {
+            str(name): float(value) for name, value in (profile.get('class_confidence_thresholds') or {}).items()
+        }
+        if (not set(self.class_confidence_thresholds) <= set(self.names.values())
+                or any(not 0 < value <= 1 for value in self.class_confidence_thresholds.values())):
+            raise ValueError('Class confidence thresholds must match the learned profile classes and lie in (0,1]')
+        # This installed model's learned taxonomy is COCO80. Validate mappings
+        # so the five-class training vocabulary cannot silently relabel it.
+        from .fcos_image import CLASS_NAMES
+        if profile['active_model']=='trained_selftest6':
+            learned=['cigarette','paper','leaf','stone','bottle','person']
+            if self.names!=dict(enumerate(learned)) or profile['required_classes']!=learned:
+                raise ValueError('The six-class profile must retain the learned class order')
+            self.model_sha256=profile['deployment']['model_sha256']
+            self.model_name='FCOS / six-class self-test / J6M BPU'
+            self.worker_profile_name=profile_path.name
+            self.extra_files=('distribution/j6m_bpu_navigation/surround/fcos_image.py',
+                'distribution/j6m_bpu_navigation/surround/fcos_decode.py',
+                'distribution/j6m_bpu_navigation/surround/fcos_tensor.py',
+                'distribution/j6m_bpu_navigation/tools/native_tensor.py',str(profile_path.resolve()))
+        elif profile['active_model']!='official_coco80_baseline' or not self.names or any(
+                not 0 <= k < len(CLASS_NAMES) or CLASS_NAMES[k] != v for k,v in self.names.items()):
+            raise ValueError('Self-test profile does not match the installed COCO weights')
+        self.allowed_class_ids = sorted(self.names)
+        self.cleaning_classes = frozenset(profile['cleaning_classes'])
+        if 'person' in self.cleaning_classes or not self.cleaning_classes <= set(profile['trash_classes']) or not self.cleaning_classes <= set(self.names.values()):
+            raise ValueError('Self-test cleaning classes must be learned trash classes; person is not trash')
+        request_confidence = min([self.output_confidence, *self.class_confidence_thresholds.values()])
+        super().__init__(confidence=request_confidence, log_path=log_path)
+        self.metadata['selftest'] = profile
+        if self.class_confidence_thresholds:
+            self.metadata['class_confidence_thresholds'] = self.class_confidence_thresholds
+            self.metadata['request_confidence'] = request_confidence
+
+    def convert_boxes(self, boxes):
+        values = super().convert_boxes(boxes)
+        if not self.class_confidence_thresholds:
+            return values
+        return [value for value in values if value['confidence'] >= self.class_confidence_thresholds.get(
+            value['class_name'], self.output_confidence)]
+
+    def worker_arguments(self, board):
+        name=getattr(self,'worker_profile_name',None)
+        return ['--profile',board+'/'+name]if name else[]

@@ -10,6 +10,7 @@ from pathlib import Path
 import shlex
 import shutil
 import signal
+import secrets
 import socket
 import subprocess
 import sys
@@ -53,14 +54,24 @@ print('Pinned MID360 prior: '+c['default_map_id'])
     command(SSH+['python3','-'],input=verify)
     return map_dir
 
-def prepare(mapping=False, online_coverage=False):
+def prepare(mapping=False, online_coverage=False, chassis_enabled=True):
     live_config=json.loads(Path(os.environ.get('CONBINE_LIVE_CONFIG',
                                 str(WS/'config/conbine_live.json'))).read_text())
+    local_planner=live_config.get('local_planner','teb')
+    if local_planner not in ('igo','teb'):raise ValueError('local_planner must be igo or teb')
+    auto_pose_devel=WS/'runtime/auto_pose_devel'
+    auto_pose_button=(not mapping and live_config.get('auto_pose_button',True) and
+        (auto_pose_devel/'lib/fast_lio_localization/fast_lio_map_localizer').is_file() and
+        (auto_pose_devel/'lib/autolabor_operator_gui/autolabor_operator_gui_node').is_file())
     map_dir='' if mapping else validate_configured_map(live_config)
     ROOT.mkdir(parents=True,exist_ok=True)
     session=ROOT/('session-'+time.strftime('%Y%m%d_%H%M%S')+'-'+str(os.getpid()))
     session.mkdir()
-    board='/map/conbine_navigation/'+session.name
+    board_root=live_config.get('board_session_root','/map/conbine_navigation')
+    if board_root not in ('/map/conbine_navigation','/userdata/conbine_navigation'):
+        raise ValueError('Unexpected board session root')
+    board=board_root+'/'+session.name
+    persistent=board_root+'/persistent'
     payload=session/'payload';payload.mkdir()
     for name in ('namespace.sh','run_inner.sh','board_guardian.py','board_runtime.py','recover_move_base.py'):
         shutil.copy2(HELPERS/name,payload/name)
@@ -68,8 +79,11 @@ def prepare(mapping=False, online_coverage=False):
         (payload/name).mkdir()
     (payload/'hosts').write_text('127.0.0.1 localhost\n192.168.10.100 hobot\n192.168.10.50 slam-desktop\n')
     identity={'workspace':str(WS),'session':session.name,'board':board,
-              'master':'http://192.168.10.100:11583','motion_enabled':True,
-              'sensor_layout':'mid360_only','mapping_mode':mapping,'online_coverage':online_coverage,
+              'board_persistent_directory':persistent,
+              'master':'http://192.168.10.100:11583','motion_enabled':chassis_enabled,
+              'chassis_enabled':chassis_enabled,
+              'auto_pose_button':auto_pose_button,
+              'sensor_layout':'mid360_only','local_planner':local_planner,'mapping_mode':mapping,'online_coverage':online_coverage,
               'map_id':session.name if mapping else live_config['default_map_id'],'board_map_directory':map_dir}
     (payload/'session.json').write_text(json.dumps(identity,indent=2)+'\n')
     shutil.copy2(WS/'src/platform/autolabor_dual_host/config/livox_mid360_nvidia.json',payload/'mid360.json')
@@ -85,6 +99,8 @@ def prepare(mapping=False, online_coverage=False):
               'autolabor_dual_host':'src/platform/autolabor_dual_host',
               'autolabor_fod_control':'src/application/autolabor_fod_control',
               'robot_bringup':'src/scripts/robot_bringup'}
+    if local_planner=='igo':packages['igo_local_planner']='src/navigation_arena/igo_local_planner'
+    if auto_pose_button:packages['fast_lio_localization']='src/localization_fastlio/fast_lio_localization'
     overlay=payload/'overlay'
     overlay.mkdir()
     (overlay/'.catkin').touch()
@@ -123,6 +139,15 @@ def prepare(mapping=False, online_coverage=False):
     for name in ('libcoverage_global_planner.so','libcoverage_hybrid_astar.so','libgps_geofence_layer.so',
                  'libteb_local_planner.so'):
         shutil.copy2(WS/'devel/lib'/name,overlay/'lib'/name)
+    if local_planner=='igo':
+        igo_devel=WS/'runtime/igo_devel'
+        shutil.copy2(igo_devel/'lib/libigo_local_planner.so',overlay/'lib/libigo_local_planner.so')
+        shutil.copytree(igo_devel/'lib/python3/dist-packages/igo_local_planner',
+                        overlay/'lib/python3/dist-packages/igo_local_planner',
+                        ignore=shutil.ignore_patterns('__pycache__'))
+    if auto_pose_button:
+        shutil.copy2(auto_pose_devel/'lib/fast_lio_localization/fast_lio_map_localizer',
+                     overlay/'lib/fast_lio_localization/fast_lio_map_localizer')
     launch=ET.Element('launch')
     for key,value in {'xfer_format':1,'multi_topic':0,'data_src':0,'publish_freq':10.,
         'output_data_type':0,'cmdline_str':'100000000000000','cmdline_file_path':'livox_test.lvx',
@@ -134,7 +159,8 @@ def prepare(mapping=False, online_coverage=False):
     ET.SubElement(launch,'node',pkg='livox_ros_driver2',type='livox_ros_driver2_node',
                   name='conbine_livox_driver',required='true',output='screen')
     inc=ET.SubElement(launch,'include',file='$(find autolabor_dual_host)/launch/j6m_fastlio_navigation.launch')
-    for key,value in {'start_relays':'false','start_enhanced_cloud':'false',
+    for key,value in {'local_planner':local_planner,'start_relays':'false','start_enhanced_cloud':'false',
+                      'start_fod_arbiter':str(chassis_enabled).lower(),
                       'use_static_map':str(not mapping).lower(),'map_file':'/tmp/map_set/map_fused_2d/map.yaml',
                       'online_coverage':str(online_coverage).lower(),
                       'fast_lio_map_file':'/tmp/map_set/map_3d/map.pcd',
@@ -157,7 +183,11 @@ def prepare(mapping=False, online_coverage=False):
     pre=remote('''set -eu
 ip -o -4 addr show dev eth1 | grep -q '192.168.1.100/24'
 ! ss -lntup | grep -E ':(11311|11583|56301|56401)[[:space:]]'
-mkdir -p /map/conbine_navigation/persistent/ros-home
+'''+f'''mkdir -p {shlex.quote(board_root)}
+if [ ! -d {shlex.quote(persistent)} ] && [ -d /map/conbine_navigation/persistent ]; then
+  cp -a /map/conbine_navigation/persistent {shlex.quote(persistent)}
+fi
+mkdir -p {shlex.quote(persistent+'/ros-home')}
 ''')
     (session/'preflight.log').write_text(pre.stdout+pre.stderr)
     r=command(SSH+['mkdir','-p',board]);(session/'mkdir.log').write_text(r.stdout+r.stderr)
@@ -172,9 +202,9 @@ for name in ('robot_bringup','autolabor_dual_host','autolabor_fod_control','auto
         dest=root/'overlay/lib'/name/source.name
         if not dest.exists():
             dest.symlink_to('/opt/autolabor/dual_host/releases/20260914_095005/install/lib/'+name+'/'+source.name)
-config=pathlib.Path('/map/conbine_navigation/persistent/coverage.yaml')
+config=pathlib.Path(PERSISTENT)/'coverage.yaml'
 if not config.exists():config.write_bytes((root/'overlay/share/autolabor_coverage/config/coverage.yaml').read_bytes())
-'''.replace('BOARD',repr(board))
+'''.replace('BOARD',repr(board)).replace('PERSISTENT',repr(persistent))
     command(SSH+['python3','-'],input=remote_script)
     check=command(SSH+['unshare','--mount','--pid','--fork','--kill-child=SIGTERM','bash',board+'/namespace.sh',board,'check'],False,timeout=45)
     (session/'board-preflight.log').write_text(check.stdout+check.stderr)
@@ -211,18 +241,31 @@ def run():
     ROOT.mkdir(parents=True,exist_ok=True)
     with (ROOT/'session.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if not CAN.exists():raise RuntimeError('Confirmed chassis adapter absent')
-        owners=command(['fuser',str(CAN.resolve())],False)
-        if owners.stdout.strip():raise RuntimeError('CAN adapter occupied: '+owners.stdout)
+        chassis_enabled=os.environ.get('CONBINE_NO_CHASSIS','0')!='1'
+        if chassis_enabled:
+            if not CAN.exists():raise RuntimeError('Confirmed chassis adapter absent')
+            owners=command(['fuser',str(CAN.resolve())],False)
+            if owners.stdout.strip():raise RuntimeError('CAN adapter occupied: '+owners.stdout)
         mode=os.environ.get('CONBINE_LIVE_MODE','navigation')
         online_coverage=mode=='online_coverage'
         mapping=mode in ('mapping','online_coverage')
-        session,board=prepare(mapping,online_coverage)
+        session,board=prepare(mapping,online_coverage,chassis_enabled)
         record=json.loads((ROOT/'session.json').read_text())
         stopping=threading.Event()
         for sig in (signal.SIGINT,signal.SIGTERM):signal.signal(sig,lambda *_:stopping.set())
         children=[]
         optional_children=[]
+        # Same existing Qt/AI session capability; never published as a ROS param.
+        os.environ['SWEEPER_AI_SESSION_TOKEN']=secrets.token_urlsafe(32)
+        ai_config=session/'qwen_ai.yaml'
+        shutil.copyfile(WS/'src/sweeper_mcp/config/qwen_local.yaml',ai_config)
+        ai_config.chmod(0o600)
+        os.environ['SWEEPER_AI_CONFIG']=str(ai_config)
+        os.environ['SWEEPER_COVERAGE_REGION_ROOT']=record['local_map_directory']
+        os.environ['SWEEPER_COVERAGE_REGION_LEGACY_ROOT']=str(WS/'global_maps/coverage_regions')
+        os.environ['SWEEPER_VISUAL_BACKEND']='bev'
+        os.environ['SWEEPER_MCP_BACKEND']='ros'
+        os.environ['PYTHONPATH']=str(WS/'runtime/qwen_devel/lib/python3/dist-packages')+':'+os.environ.get('PYTHONPATH','')
         def spawn(name,args,pipe=False):
             stream=(session/(name+'.log')).open('a')
             p=subprocess.Popen(args,stdin=subprocess.PIPE if pipe else subprocess.DEVNULL,
@@ -235,6 +278,8 @@ def run():
             optional_children.append((name,p,stream))
             return p
         try:
+            # Loading the optional language model does not delay navigation/Qt.
+            spawn_optional('qwen',['python3','-B',str(WS/'scripts/qwen_local_launch.py')])
             board_process=spawn('board',SSH+['python3','-u',board+'/board_guardian.py',board],True)
             def heartbeat():
                 while not stopping.wait(1):
@@ -249,9 +294,13 @@ def run():
                 except (OSError,AttributeError):pass
                 stopping.wait(.2)
             else:raise RuntimeError('Dedicated real ROS master did not start')
-            spawn('gateway',['roslaunch',str(WS/'src/platform/autolabor_dual_host/launch/nvidia_gateway.launch'),
-                'start_livox:=false','start_can:=true',
-                'can_port:='+str(CAN),'motion_enabled:=true'])
+            if chassis_enabled:
+                spawn('gateway',['roslaunch',str(WS/'src/platform/autolabor_dual_host/launch/nvidia_gateway.launch'),
+                    'start_livox:=false','start_can:=true',
+                    'can_port:='+str(CAN),'motion_enabled:=true'])
+            spawn_optional('sweeper_ai',['python3','-B',str(WS/'src/sweeper_mcp/scripts/sweeper_ai_node.py'),
+                                         '__name:=sweeper_ai'])
+            spawn_optional('mobile_voice',['python3','-u',str(WS/'scripts/mobile_voice_server.py')])
             if online_coverage:
                 spawn('online_map',['python3','-B',str(WS/'src/scripts/robot_bringup/scripts/online_coverage_mapper.py'),
                                     '--output-dir',record['local_map_directory']])
@@ -264,20 +313,26 @@ def run():
             if not mapping:
                 # Camera/perception failures stay local to this optional feature.
                 # The coordinator starts idle and issues goals only from Qt Start.
-                spawn_optional('bev_perception',['bash',str(WS/'scripts/bev_perception.sh'),'start'])
                 spawn_optional('bev_cleaner',['roslaunch',str(WS/'src/application/autolabor_fod_control/launch/bev_cleaning.launch')])
+            if record.get('auto_pose_button',False):
+                # Idle until the user clicks the Qt button; no startup search,
+                # initial pose publication, goal or chassis command.
+                spawn_optional('auto_initial_pose',['env','OPENBLAS_NUM_THREADS=1','OMP_NUM_THREADS=1',
+                    'python3','-B',str(WS/'src/localization_fastlio/fast_lio_localization/scripts/automatic_initial_pose.py'),
+                    '_output:='+str(session/'auto_initial_pose')])
             # This leaf makes only the map root visible; it never invents a robot pose.
             if not mapping or online_coverage:
                 spawn('map_anchor',['rosrun','tf2_ros','static_transform_publisher',
                                     '0','0','0','0','0','0','1','map','autolabor_map_display_anchor'])
-            spawn('qt',[str(WS/'devel/lib/autolabor_operator_gui/autolabor_operator_gui_node'),
+            qt_devel=WS/('runtime/auto_pose_devel' if record.get('auto_pose_button',False) else 'devel')
+            spawn('qt',[str(qt_devel/'lib/autolabor_operator_gui/autolabor_operator_gui_node'),
                 '__name:=autolabor_operator_gui','_static_map_mode:='+str(not mapping or online_coverage).lower(),
                 '_online_mapping:='+str(online_coverage).lower(),
                 '_rviz_startup_fixed_frame:='+('camera_init' if mapping and not online_coverage else 'map'),
                 '_rviz_navigation_fixed_frame:='+('camera_init' if mapping and not online_coverage else 'map'),
                 '_static_map_set:='+record['local_map_directory'],'_coverage_region_root:='+record['local_map_directory'],
-                '_navigation_mode_label:='+('在线建图覆盖（本次场景）' if online_coverage else 'REAL_NAVIGATION'),
-                '_window_title:=Autolabor 合并版 · 真实导航',
+                '_navigation_mode_label:='+('底盘接口关闭 · 规划查看' if not chassis_enabled else ('在线建图覆盖（本次场景）' if online_coverage else 'REAL_NAVIGATION')),
+                '_window_title:=Autolabor 合并版 · '+('真实导航' if chassis_enabled else '规划查看 · 底盘接口关闭')+(' · IGO局部规划' if record.get('local_planner')=='igo' else ''),
                 '_configured_vision_backend:=j6m_surround_bpu','_vision_backend_switch_script:=',
                 '_rviz_config:='+str(WS/'src/application/autolabor_operator_gui/config/operator_navigation.rviz'),
                 '_tuning_screenshot:='+str(session/'qt_live.png')])
@@ -300,7 +355,9 @@ def run():
                 stream.close()
 
 def main():
-    action=argparse.ArgumentParser();action.add_argument('action',choices=['start','stop','status','run']);action.add_argument('--mapping',action='store_true');action.add_argument('--online-coverage',action='store_true');action.add_argument('--config',type=Path);args=action.parse_args()
+    action=argparse.ArgumentParser();action.add_argument('action',choices=['start','stop','status','run']);action.add_argument('--mapping',action='store_true');action.add_argument('--online-coverage',action='store_true');action.add_argument('--config',type=Path)
+    action.add_argument('--no-chassis',action='store_true',help='Run sensors, planning and Qt without the CAN driver or velocity gateway')
+    args=action.parse_args()
     if args.online_coverage:args.mapping=True
     if args.action=='run':return run()
     existing=command(['systemctl','--user','show',UNIT,'-p','ExecStart','--value'],False).stdout
@@ -312,14 +369,28 @@ def main():
                 raise RuntimeError('Stop the current live session before changing mapping/navigation mode')
             if args.config and current.get('map_id')!=json.loads(args.config.read_text())['default_map_id']:
                 raise RuntimeError('Stop the current live session before changing its map')
+            requested=json.loads((args.config or WS/'config/conbine_live.json').read_text())
+            if current.get('local_planner','teb')!=requested.get('local_planner','teb'):
+                raise RuntimeError('Stop the current live session before changing its local planner')
+            if current.get('chassis_enabled',True)==args.no_chassis:
+                raise RuntimeError('Stop the current live session before changing its chassis interface mode')
             return
         r=command(['systemd-run','--user','--unit='+UNIT,'--collect','--property=KillMode=mixed',
                   '--property=TimeoutStopSec=65','--setenv=DISPLAY='+os.environ.get('DISPLAY',':0'),
                   '--setenv=XAUTHORITY='+os.environ.get('XAUTHORITY','/run/user/1000/gdm/Xauthority'),
                   '--setenv=CONBINE_LIVE_CONFIG='+str((args.config or WS/'config/conbine_live.json').resolve()),
+                  '--setenv=CONBINE_NO_CHASSIS='+('1' if args.no_chassis else '0'),
                   '--setenv=CONBINE_LIVE_MODE='+('online_coverage' if args.online_coverage else ('mapping' if args.mapping else 'navigation')),
                   '/bin/bash',str(WS/'scripts/conbine_live.sh'),'run'])
         print(r.stdout+r.stderr)
+        # User services need the host session bus, unavailable inside bwrap.
+        # Navigation is already starting independently; perception stays optional.
+        if not args.mapping:
+            try:
+                vision=command(['bash',str(WS/'scripts/bev_perception.sh'),'start'],False,timeout=60)
+                (ROOT/'bev_perception_start.log').write_text(vision.stdout+vision.stderr)
+            except (OSError,subprocess.SubprocessError) as exc:
+                (ROOT/'bev_perception_start.log').write_text(str(exc)+'\n')
     elif args.action=='stop':
         print(command(['systemctl','--user','stop',UNIT]).stdout)
         # Local systemd can finish before the remote SSH guardian finishes teardown.

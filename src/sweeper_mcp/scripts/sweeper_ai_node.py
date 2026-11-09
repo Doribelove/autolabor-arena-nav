@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Qt-authorised cloud planning and sequential MCP execution node."""
+"""Qt-authorised semantic planning and sequential MCP execution node."""
 
 from collections import deque
 import hmac
@@ -124,9 +124,11 @@ class SweeperAiNode:
             incomplete_s=float(asr.get("turn_incomplete_s", 4.0)),
             fragment_ttl_s=float(asr.get("turn_fragment_ttl_s", 6.0)))
         self._model = str(agent.get("model", "deepseek-v4-flash"))
+        local = agent.get("provider") == "local_qwen"
         api_key = os.environ.get("DEEPSEEK_API_KEY", "") or str(
             agent.get("api_key", ""))
-        self._cloud_configured = bool(api_key and not config_error)
+        # Keep the legacy ROS field for wire compatibility with the Qt page.
+        self._cloud_configured = bool((local or api_key) and not config_error)
         if config_error:
             self._last_error = config_error
 
@@ -211,6 +213,7 @@ class SweeperAiNode:
         self._runner = AgentRunner(
             base_url=str(agent.get("base_url", "https://api.deepseek.com")),
             model=self._model,
+            local=local,
             api_key=api_key,
             temperature=float(agent.get("temperature", 0.2)),
             timeout_s=float(agent.get("timeout_s", 20.0)),
@@ -620,7 +623,7 @@ class SweeperAiNode:
             self._reset_voice_context()
             self._emit(
                 "SMART_VOICE", state="QUEUE_FULL",
-                description="本地 ASR 队列已满，本句已丢弃且不会发送云端",
+                description="本地 ASR 队列已满，本句已丢弃且不会提交模型",
                 result_json=json.dumps(result, ensure_ascii=False))
             self._publish_status()
 
@@ -965,7 +968,7 @@ class SweeperAiNode:
             if len(self._smart_voice_pending) >= SMART_VOICE_QUEUE_LIMIT:
                 self._reset_voice_context()
                 self._emit("SMART_VOICE", state="QUEUE_FULL",
-                           description="智能语音队列已满，本轮未发送云端")
+                           description="智能语音队列已满，本轮未提交模型")
                 return
             self._smart_voice_pending.append({
                 "epoch": self._smart_voice_epoch,
@@ -1261,7 +1264,7 @@ class SweeperAiNode:
                 self._publish_status()
             if not transcript:
                 self._emit("ASR", state="EMPTY",
-                           description="未识别到可用文本，不会发送云端")
+                           description="未识别到可用文本，不会提交模型")
                 return
             if not parse_now:
                 self._emit(
@@ -1273,7 +1276,7 @@ class SweeperAiNode:
             if not accepted:
                 self._emit(
                     "ASR", state="LOCAL_ONLY",
-                    description="识别文本未发送云端: %s" % message)
+                    description="识别文本未提交模型: %s" % message)
         except Exception as exc:
             with self._lock:
                 if epoch != self._asr_epoch:
@@ -1346,7 +1349,7 @@ class SweeperAiNode:
             elif gate == "parse":
                 if request.enabled and not self._cloud_configured:
                     return self._auth_response(False,
-                                               self._last_error or "云端配置不可用")
+                                               self._last_error or "语义模型配置不可用")
                 if request.enabled and not self._session_ready():
                     return self._auth_response(False, "Qt 会话认证未就绪")
                 if bool(request.enabled) != self._parse_authorized:

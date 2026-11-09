@@ -10,11 +10,14 @@ fi
 live_root="$live_ws/runtime/conbine_live"
 mkdir -p "$live_root"/{tmp,ros-home,ros-logs,qt-config,cache}
 exec >> "$live_root/supervisor.log" 2>&1
-live_can="$(readlink -f /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_B400CG51-if00-port0)"
-[[ -c "$live_can" ]] || { echo 'Confirmed chassis adapter is absent' >&2; exit 2; }
-live_owners="$(fuser "$live_can" 2>/dev/null || true)"
-[[ -z "$live_owners" ]] || { echo "Chassis adapter is occupied by PID(s): $live_owners" >&2; exit 3; }
-live_devices=(--dev-bind "$live_can" "$live_can" --ro-bind /dev/serial /dev/serial)
+live_devices=()
+if [[ "${CONBINE_NO_CHASSIS:-0}" != 1 ]]; then
+  live_can="$(readlink -f /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_B400CG51-if00-port0)"
+  [[ -c "$live_can" ]] || { echo 'Confirmed chassis adapter is absent' >&2; exit 2; }
+  live_owners="$(fuser "$live_can" 2>/dev/null || true)"
+  [[ -z "$live_owners" ]] || { echo "Chassis adapter is occupied by PID(s): $live_owners" >&2; exit 3; }
+  live_devices+=(--dev-bind "$live_can" "$live_can" --ro-bind /dev/serial /dev/serial)
+fi
 for live_gpu in /dev/dri /dev/nvmap /dev/nvhost-ctrl /dev/nvhost-ctrl-gpu /dev/nvhost-gpu /dev/nvhost-as-gpu /dev/nvhost-vic /dev/nvidia0 /dev/nvidiactl /dev/nvidia-modeset /dev/nvgpu; do
   [[ ! -e "$live_gpu" ]] || live_devices+=(--dev-bind "$live_gpu" "$live_gpu")
 done

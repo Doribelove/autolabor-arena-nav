@@ -1,5 +1,7 @@
 {
   "sensor_layout": "mid360_only",
+  "local_planner": "igo",
+  "board_session_root": "/userdata/conbine_navigation",
   "default_map_id": "map_20260829_221335_gimp_cleaned",
   "board_map_directory": "/map/robot_j6m_navigation_20260907/maps/releases/map_20260829_221335_gimp_cleaned_8c0bf1166ab7",
   "map_source": "fused",

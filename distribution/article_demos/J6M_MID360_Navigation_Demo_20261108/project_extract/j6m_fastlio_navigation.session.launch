@@ -1,0 +1,175 @@
+<launch>
+  <arg name="local_planner" default="teb"/>
+  <arg name="start_relays" default="true"/>
+  <arg name="start_fast_lio" default="true"/>
+  <arg name="start_scan" default="true"/>
+  <arg name="start_enhanced_cloud" default="false"/>
+  <arg name="start_navigation" default="true"/>
+  <arg name="start_fod_arbiter" default="true"/>
+  <arg name="fod_motion_enabled" default="false"/>
+  <arg name="fod_model_sha256"
+       default="7bf99d4c61343e8cdb37289f2eece6cf18342b508f9b7f80723592edce398500"/>
+  <arg name="fod_required_class_names"
+       default="Metal,Soft,Plastic,Wire,Tool,w"/>
+  <arg name="max_linear_speed" default="0.80"/>
+  <arg name="max_linear_speed_backwards" default="0.30"/>
+  <arg name="max_angular_speed" default="0.60"/>
+  <!-- MID360 and the original chassis centre share X/Y (2026-11-01). -->
+  <arg name="mid360_sensor_x" default="0.0"/>
+  <arg name="mid360_sensor_y" default="0.0"/>
+  <!-- User measurement: lidar 0.90 m above ground, base_link 0.25 m.
+       0.25 m is a user-defined/measured reference, not an official M2 datum. -->
+  <arg name="mid360_sensor_z" default="0.65"/>
+  <arg name="fast_lio_lidar_in_body_x" default="-0.011"/>
+  <arg name="fast_lio_lidar_in_body_y" default="-0.02329"/>
+  <arg name="fast_lio_lidar_in_body_z" default="0.04412"/>
+  <arg name="mid360_crop_enabled" default="true"/>
+  <arg name="mid360_crop_min_x" default="-0.75"/>
+  <arg name="mid360_crop_max_x" default="1.22"/>
+  <arg name="mid360_crop_min_y" default="-0.50"/>
+  <arg name="mid360_crop_max_y" default="0.50"/>
+  <arg name="use_static_map" default="false"/>
+  <arg name="online_coverage" default="false"/>
+  <arg name="map_file" default=""/>
+  <arg name="fast_lio_map_file" default=""/>
+  <arg name="fast_lio_initial_body_z" default="0.0"/>
+
+  <!-- One subscription per raw Livox stream crosses the machines. FAST-LIO
+       and scan conversion then consume the local relay topics on J6M. -->
+  <group if="$(arg start_relays)">
+    <node pkg="topic_tools" type="relay" name="relay_livox_lidar"
+          args="/gateway/livox/lidar /livox/lidar" output="screen" required="true"/>
+    <node pkg="topic_tools" type="relay" name="relay_livox_imu"
+          args="/gateway/livox/imu /livox/imu" output="screen" required="true"/>
+  </group>
+
+  <include if="$(arg start_fast_lio)"
+           file="$(find robot_bringup)/launch/fast_lio.launch">
+    <arg name="odom_pub_en" value="true"/>
+    <arg name="tf_pub_en" value="true"/>
+    <arg name="publish_body_base_tf" value="true"/>
+    <!-- Known-map mode still keeps this original FAST-LIO odometry unchanged.
+         The separate localizer below estimates map -> camera_init. -->
+    <!-- fast_lio.launch publishes body -> base_link, hence the inverse translation. -->
+    <arg name="body_tf_x" value="$(eval -(float(arg('mid360_sensor_x')) - float(arg('fast_lio_lidar_in_body_x'))))"/>
+    <arg name="body_tf_y" value="$(eval -(float(arg('mid360_sensor_y')) - float(arg('fast_lio_lidar_in_body_y'))))"/>
+    <arg name="body_tf_z" value="$(eval -(float(arg('mid360_sensor_z')) - float(arg('fast_lio_lidar_in_body_z'))))"/>
+  </include>
+
+  <group if="$(arg use_static_map)">
+    <include file="$(find fast_lio_localization)/launch/known_map_localization.launch">
+      <arg name="map_file" value="$(arg fast_lio_map_file)"/>
+      <arg name="base_to_body_x" value="$(eval float(arg('mid360_sensor_x')) - float(arg('fast_lio_lidar_in_body_x')))"/>
+      <arg name="base_to_body_y" value="$(eval float(arg('mid360_sensor_y')) - float(arg('fast_lio_lidar_in_body_y')))"/>
+      <arg name="initial_body_z" value="$(arg fast_lio_initial_body_z)"/>
+    </include>
+  </group>
+
+  <!-- This map is the current FAST-LIO session's origin, not a prior map alignment. -->
+  <node if="$(arg online_coverage)" pkg="tf2_ros" type="static_transform_publisher"
+        name="online_map_origin" args="0 0 0 0 0 0 1 map camera_init"/>
+
+  <!-- One MID360 supplies localization, mapping and the sole obstacle scan. -->
+  <include if="$(arg start_scan)"
+           file="$(find robot_bringup)/launch/scan_mid360_avoidance.launch">
+    <!-- The requested coverage rectangle reaches 13 m ahead of its start pose. -->
+    <arg name="range_max" value="$(eval 20.0 if arg('online_coverage') else 12.0)"/>
+    <arg name="input_custom" value="/livox/lidar"/>
+    <arg name="output_scan" value="/scan"/>
+    <arg name="sensor_x" value="$(arg mid360_sensor_x)"/>
+    <arg name="sensor_y" value="$(arg mid360_sensor_y)"/>
+    <arg name="sensor_z" value="$(arg mid360_sensor_z)"/>
+    <arg name="crop_enabled" value="$(arg mid360_crop_enabled)"/>
+    <arg name="crop_min_x" value="$(arg mid360_crop_min_x)"/>
+    <arg name="crop_max_x" value="$(arg mid360_crop_max_x)"/>
+    <arg name="crop_min_y" value="$(arg mid360_crop_min_y)"/>
+    <arg name="crop_max_y" value="$(arg mid360_crop_max_y)"/>
+  </include>
+
+
+  <group if="$(arg start_navigation)">
+    <!-- FAST-LIO mode drives a dedicated navigation topic. The FOD arbiter is
+         the sole publisher of the cross-machine /cmd_vel_safe lease. -->
+    <include file="$(find robot_bringup)/launch/navigation_j6m.launch">
+      <arg name="localization_source" value="fast_lio"/>
+      <arg name="local_planner" value="$(arg local_planner)"/>
+      <arg name="start_rviz" value="false"/>
+      <arg name="goal_slowdown_enabled" value="false"/>
+      <arg name="output_cmd_vel_topic" value="/cmd_vel_navigation"/>
+      <arg name="max_vel_x" value="$(arg max_linear_speed)"/>
+      <arg name="max_vel_x_backwards" value="$(arg max_linear_speed_backwards)"/>
+      <arg name="max_vel_theta" value="$(arg max_angular_speed)"/>
+      <arg name="use_static_map" value="$(arg use_static_map)"/>
+      <arg name="online_coverage" value="$(arg online_coverage)"/>
+      <arg name="map_file" value="$(arg map_file)"/>
+      <arg name="move_base_simple_goal_topic"
+           value="$(eval '/navigation_goal/legacy_simple_input_disabled' if arg('start_fod_arbiter') else '/move_base_simple/goal')"/>
+    </include>
+
+    <group if="$(arg start_fod_arbiter)">
+      <node pkg="autolabor_dual_host"
+            type="move_base_pause_bridge.py"
+            name="navigation_pause"
+            output="screen"
+            required="true">
+        <param name="reissue_on_resume" type="bool" value="true"/>
+        <param name="require_coverage_state" type="bool" value="$(eval arg('use_static_map') or arg('online_coverage'))"/>
+        <param name="coverage_owner_service" value="/navigation_pause/set_coverage_owner"/>
+        <param name="action_goal_request_topic" value="/navigation_goal/action_request"/>
+        <param name="action_goal_topic" value="/move_base/goal"/>
+        <param name="action_status_topic" value="/move_base/status"/>
+        <param name="ai_heartbeat_topic" value="/navigation_goal/ai_heartbeat"/>
+        <param name="action_cancel_request_topic" value="/navigation_goal/cancel_request"/>
+        <param name="action_cancel_ack_topic" value="/navigation_goal/cancel_ack"/>
+        <param name="max_action_request_age_sec" type="double" value="2.0"/>
+        <param name="max_action_request_future_sec" type="double" value="0.5"/>
+        <param name="ai_heartbeat_timeout_sec" type="double" value="1.0"/>
+        <param name="coverage_claim_cancel_timeout_sec" type="double" value="2.0"/>
+        <param name="required_action_server_node" value="/move_base"/>
+        <param name="simple_goal_request_topic" value="/move_base_simple/goal"/>
+        <!-- The bridge actionizes Qt/RViz PoseStamped requests with an exact
+             sweeper-simple-* GoalID.  Keep move_base's anonymous simple-goal
+             adapter on an unused sink so it cannot bypass ownership tracking. -->
+        <param name="simple_goal_output_topic"
+               value="/navigation_goal/legacy_simple_input_disabled"/>
+      </node>
+
+      <include file="$(find autolabor_fod_control)/launch/visual_recovery.launch">
+        <arg name="allow_motion" value="$(arg fod_motion_enabled)"/>
+        <arg name="expected_model_sha256" value="$(arg fod_model_sha256)"/>
+        <arg name="allowed_class_names"
+             value="$(arg fod_required_class_names)"/>
+        <arg name="external_estop_override" value="false"/>
+        <arg name="cmd_vel_topic" value="/cmd_vel_fod"/>
+        <arg name="expected_cmd_vel_subscriber_node" value="/fod_navigation_mode"/>
+      </include>
+
+      <!-- The manager retains its historical GPS_* state strings for Qt
+           compatibility, but its primary input and pause service are FAST-LIO
+           move_base in this launch. -->
+      <node pkg="autolabor_fod_control"
+            type="fod_navigation_mode_manager.py"
+            name="fod_navigation_mode"
+            output="screen"
+            required="true">
+        <param name="gps_cmd_topic" value="/cmd_vel_navigation"/>
+        <param name="fod_cmd_topic" value="/cmd_vel_fod"/>
+        <param name="output_cmd_topic" value="/cmd_vel_safe"/>
+        <param name="odom_topic" value="/odom"/>
+        <param name="detections_topic" value="/fod/detections"/>
+        <param name="fod_entry_distance_m" type="double" value="8.0"/>
+        <param name="visual_state_topic" value="/fod_visual_servo/state"/>
+        <param name="visual_enable_service" value="/fod_visual_servo/set_enabled"/>
+        <param name="gps_pause_service" value="/navigation_pause/set_paused"/>
+        <param name="expected_driver_node" value="/nvidia_cmd_vel_watchdog"/>
+        <param name="expected_visual_node" value="/fod_visual_servo"/>
+        <param name="expected_gps_limiter_node"
+               value="$(eval '/fast_lio_localization_cmd_vel_gate' if arg('use_static_map') else ('/hybrid_teb_command_mux' if arg('online_coverage') else '/move_base'))"/>
+        <param name="expected_move_base_node" value="/move_base"/>
+        <param name="require_output_driver" type="bool" value="true"/>
+        <param name="command_timeout_sec" type="double" value="0.30"/>
+      </node>
+
+    </group>
+  </group>
+</launch>

@@ -1525,7 +1525,7 @@ void MainWindow::buildUi()
     QFrame#globalMapControls { background: #17212e; border: 1px solid #334154; border-radius: 6px; }
     QLabel#globalMapInstruction { color: #dce5f0; font-size: 11pt; }
     QPushButton#mapViewButton, QPushButton#initialPoseButton, QPushButton#threeDMapButton, QPushButton#globalCostmapButton { min-height: 36px; font-size: 11pt; padding: 2px 12px; }
-    QPushButton#initialPoseButton { background: #287a5a; border-color: #36a876; }
+    QPushButton#initialPoseButton, QPushButton#autoPoseButton { background: #287a5a; border-color: #36a876; }
     QPushButton#initialPoseButton:hover { background: #31936c; }
     QPushButton#threeDMapButton { background: #68458d; border-color: #9567bf; }
     QPushButton#threeDMapButton:hover { background: #7b52a5; }
@@ -1706,6 +1706,11 @@ QWidget* MainWindow::buildOverviewPage()
       new QPushButton(QStringLiteral("② 设置初始位姿"), rviz_map_controls_);
   rviz_initial_pose_button_->setObjectName(QStringLiteral("initialPoseButton"));
   rviz_initial_pose_button_->setEnabled(false);
+  rviz_auto_pose_button_ = new QPushButton(QStringLiteral("自动匹配位姿"), rviz_map_controls_);
+  rviz_auto_pose_button_->setObjectName(QStringLiteral("autoPoseButton"));
+  rviz_auto_pose_button_->setToolTip(QStringLiteral("仅点击后搜索一次当前旧地图；不在地图内或匹配不唯一时不设置位姿"));
+  rviz_auto_pose_button_->setEnabled(false);
+  connect(rviz_auto_pose_button_, &QPushButton::clicked, this, &MainWindow::requestAutomaticInitialPose);
   rviz_follow_vehicle_button_ =
       new QPushButton(QStringLiteral("③ 跟随车辆"), rviz_map_controls_);
   rviz_follow_vehicle_button_->setObjectName(QStringLiteral("followVehicleButton"));
@@ -1743,11 +1748,17 @@ QWidget* MainWindow::buildOverviewPage()
   map_controls_layout->addWidget(rviz_map_instruction_, 1);
   map_controls_layout->addWidget(rviz_fit_map_button_);
   map_controls_layout->addWidget(rviz_initial_pose_button_);
+  map_controls_layout->addWidget(rviz_auto_pose_button_);
   map_controls_layout->addWidget(rviz_follow_vehicle_button_);
   map_controls_layout->addWidget(rviz_3d_map_button_);
   map_controls_layout->addWidget(rviz_global_costmap_button_);
   rviz_map_controls_->setVisible(false);
   rviz_layout_->addWidget(rviz_map_controls_);
+  rviz_auto_pose_status_ = new QLabel(QStringLiteral("自动匹配待命：点击按钮才开始，不会随启动自动匹配。"), rviz_host_);
+  rviz_auto_pose_status_->setObjectName(QStringLiteral("autoPoseStatus"));
+  rviz_auto_pose_status_->setWordWrap(true);
+  rviz_auto_pose_status_->setVisible(false);
+  rviz_layout_->addWidget(rviz_auto_pose_status_);
 
   rviz_history_controls_ = new QFrame(rviz_host_);
   rviz_history_controls_->setObjectName(QStringLiteral("mappingHistoryControls"));
@@ -2844,7 +2855,7 @@ QWidget* MainWindow::buildAiControlPage()
   authorization_layout->addWidget(
       createMetricRow(QStringLiteral("后端连接"), &values_["ai_backend"]), 1, 0);
   authorization_layout->addWidget(
-      createMetricRow(QStringLiteral("云端模型"), &values_["ai_model"]), 1, 1);
+      createMetricRow(QStringLiteral("语义模型"), &values_["ai_model"]), 1, 1);
   authorization_layout->addWidget(
       createMetricRow(QStringLiteral("任务阶段"), &values_["ai_phase"]), 1, 2);
   authorization_layout->setColumnStretch(0, 1);
@@ -2934,7 +2945,7 @@ QWidget* MainWindow::buildAiControlPage()
   metrics_layout->setHorizontalSpacing(12);
   metrics_layout->setVerticalSpacing(5);
   metrics_layout->addWidget(
-      createMetricRow(QStringLiteral("云端请求往返"), &values_["ai_cloud_rtt"],
+      createMetricRow(QStringLiteral("模型解析耗时"), &values_["ai_cloud_rtt"],
                       QStringLiteral("ms")), 0, 0);
   metrics_layout->addWidget(
       createMetricRow(QStringLiteral("端到端耗时"), &values_["ai_total_latency"],
@@ -2979,7 +2990,7 @@ QWidget* MainWindow::buildAiControlPage()
       QStringLiteral("例如：先向前 2 米，然后对 A区、B区依次进行覆盖清扫"));
   input_layout->addWidget(ai_manual_input_, 1);
   auto* input_buttons = new QHBoxLayout();
-  ai_submit_button_ = new QPushButton(QStringLiteral("发送给云端 AI"), input_group);
+  ai_submit_button_ = new QPushButton(QStringLiteral("解析导航指令"), input_group);
   ai_cancel_button_ = new QPushButton(QStringLiteral("停止 AI 任务"), input_group);
   ai_cancel_button_->setObjectName(QStringLiteral("dangerButton"));
   ai_clear_button_ = new QPushButton(QStringLiteral("清空显示"), input_group);
@@ -3295,6 +3306,11 @@ void MainWindow::setupRosInterfaces()
       "/coverage/preset_region", 1, &MainWindow::coveragePresetCallback, this);
   coverage_status_subscriber_ = node_->subscribe(
       "/coverage/status", 10, &MainWindow::coverageStatusCallback, this);
+  auto_pose_status_subscriber_ = node_->subscribe<std_msgs::String>(
+      "/fast_lio/auto_initialization_status", 1, [this](const std_msgs::String::ConstPtr& message) {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        telemetry_.auto_pose_status = message->data;
+      });
   ai_status_subscriber_ = node_->subscribe(
       "/sweeper_ai/status", 10, &MainWindow::aiStatusCallback, this);
   ai_event_subscriber_ = node_->subscribe(
@@ -4228,6 +4244,7 @@ void MainWindow::shutdownRosInterfaces()
   coverage_point_subscriber_.shutdown();
   coverage_preset_subscriber_.shutdown();
   coverage_status_subscriber_.shutdown();
+  auto_pose_status_subscriber_.shutdown();
   ai_status_subscriber_.shutdown();
   ai_event_subscriber_.shutdown();
   relative_goal_publisher_.shutdown();
@@ -5007,6 +5024,7 @@ void MainWindow::refreshUi()
     rviz_fit_map_button_->setEnabled(overview_map_ready);
   if (rviz_initial_pose_button_)
     rviz_initial_pose_button_->setEnabled(overview_map_ready);
+  updateAutomaticInitialPose(data, overview_map_ready);
   const bool vehicle_view_ready =
       overview_map_ready && coverage_status_fresh &&
       data.coverage_status.localized &&
@@ -5069,7 +5087,7 @@ void MainWindow::refreshUi()
     overview_fitted_map_count_ = data.map_message_count;
     if (rviz_map_instruction_ && !overview_initial_pose_tool_active_)
       rviz_map_instruction_->setText(
-          QStringLiteral("二维地图已完整显示；点击“② 设置初始位姿”后按真实位置拖动车头方向"));
+          QStringLiteral("旧地图已显示；可点击“自动匹配位姿”，或用②手动设置"));
     appendEvent(QStringLiteral("二维静态地图已加载，综合页 RViz 已自动显示完整地图。"));
   }
   if (static_map_mode_ && rviz_initialized_ &&

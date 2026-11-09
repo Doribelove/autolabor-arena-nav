@@ -316,11 +316,12 @@ class AgentRunner:
                  poll_interval=0.5, tool_text_limit=1500,
                  region_catalog_limit=6000, llm=None, mcp=None,
                  event_callback=None, authorization_checker=None,
-                 cloud_authorization_checker=None, **_ignored):
+                 cloud_authorization_checker=None, local=False, **_ignored):
+        self.local = local
         self.llm = llm or OpenAIClient(
             base_url=base_url, model=model, api_key=api_key,
             temperature=temperature, timeout_s=timeout_s,
-            max_retries=max_retries,
+            max_retries=max_retries, local=local,
         )
         self._owns_mcp = mcp is None
         self.mcp = mcp or MCPClient(
@@ -468,8 +469,12 @@ class AgentRunner:
                                "严格填写 needs_clarification=true、steps=[]、非空 answer；所有拟议动作"
                                "只能放入 understood_sequence，绝不能同时填写覆盖或视觉等任何 steps。"
                                "即使上文提供了机器人位姿，也不能冒充人的位置或未保存的历史位置。")
+        system_prompt, description = SYSTEM_PROMPT, _tool_description(tools)
+        if self.local:
+            from sweeper_mcp.local_semantics import SYSTEM_PROMPT as local_prompt, describe_tools
+            system_prompt, description = local_prompt, describe_tools(tools)
         prompt = "%s\n%s\n%s\n\n可用 MCP 工具：\n%s" % (
-            SYSTEM_PROMPT, context, anchor_context, _tool_description(tools))
+            system_prompt, context, anchor_context, description)
         messages.insert(0, {"role": "system", "content": prompt})
         messages.append({"role": "user", "content": text})
         # Only unresolved clarification may contribute earlier user evidence.
@@ -1236,6 +1241,8 @@ class AgentRunner:
 
     def _poll_visual(self, initial):
         started = self._decode(initial)
+        if started.get("backend") == "bev":
+            return self._poll_bev(started)
         expected_id = started.get("visual_session_id")
         baseline = started.get("completion_baseline")
         if not session_id_valid(expected_id) or not sequence_valid(baseline):
@@ -1279,6 +1286,29 @@ class AgentRunner:
                 break
             time.sleep(self.poll_interval)
         return self._visual_failure(failure, expected_id, last_status)
+
+    def _poll_bev(self, started):
+        expected = started.get("round_id")
+        if not session_id_valid(expected):
+            return False, "BEV启动回执缺少round_id"
+        deadline = time.monotonic() + self.visual_wait_timeout
+        while time.monotonic() < deadline:
+            self._check_cancelled()
+            response = self.mcp.call_tool("get_visual_servo_status", {}, timeout=10.0)
+            data = self._decode(response.get("text"))
+            if response.get("is_error") or data.get("round_id") != expected:
+                return False, "BEV状态缺失或round_id已改变，后续步骤未执行"
+            self._emit("PROGRESS", tool="visual", state=data.get("state", "UNAVAILABLE"),
+                       result_json=_sanitize_text(response.get("text")))
+            if data.get("active") is False:
+                # COMPLETE means trajectory traversal, not independent pickup verification.
+                ok = data.get("state") == "COMPLETE"
+                return ok, _sanitize_text(json.dumps({k: data.get(k) for k in (
+                    "backend", "round_id", "state", "reason", "passed_count", "pending_count",
+                    "completion_meaning", "pickup_verified")}, ensure_ascii=False))
+            time.sleep(self.poll_interval)
+        self.mcp.call_tool("stop_spot_cleaning", {}, timeout=10.0, authorised=True)
+        return False, "BEV清扫等待超时，已请求取消本轮，后续步骤未执行"
 
     def _visual_failure(self, failure, session_id="", status=None):
         document = self._decode(failure)
@@ -1327,6 +1357,13 @@ class AgentRunner:
                 pass
 
     def _summarise(self, original, plan, results, state):
+        if self.local:
+            # Qwen classifies the request once. Task outcomes come from ROS,
+            # without a second free-form model inference rewriting the result.
+            labels = {"SUCCEEDED": "已完成", "FAILED": "执行未完成", "CANCELED": "已取消"}
+            return labels.get(state, state) + "：\n" + "\n".join(
+                "%s [%s] %s" % (r['tool'], "成功" if r['ok'] else "失败",
+                                _sanitize_text(r['detail'], self.tool_text_limit)) for r in results)
         if state == "FAILED" and results and results[-1]["tool"] in VISUAL_START_TOOLS:
             # An LLM must not reinterpret "not completed" as "never executed".
             # Keep this safety-relevant outcome deterministic and evidence-based.

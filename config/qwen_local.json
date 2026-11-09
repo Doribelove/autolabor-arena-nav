@@ -1,0 +1,9 @@
+{
+  "python": "/home/slam/huawei-mrag-runtime-20261007/env/bin/python",
+  "python_library": "/home/slam/huawei-mrag-runtime-20261007/python/lib",
+  "model_directory": "/home/slam/huawei-mrag-runtime-20261007/models/Qwen3-VL-8B-original-single-r5-local-retry1",
+  "model": "Qwen3-VL-8B-Instruct",
+  "port": 18886,
+  "max_input_tokens": 8192,
+  "max_new_tokens": 512
+}

@@ -35,10 +35,12 @@ class OpenAIClient:
     """OpenAI 兼容聊天补全客户端（支持 tools）。"""
 
     def __init__(self, base_url="https://api.deepseek.com", model="deepseek-v4-flash",
-                 api_key=None, temperature=0.2, timeout_s=20.0, max_retries=3):
+                 api_key=None, temperature=0.2, timeout_s=20.0, max_retries=3,
+                 local=False):
         self.base_url = base_url.rstrip("/")
+        self.local = local
         self.model = model
-        self.api_key = api_key or os.environ.get("DEEPSEEK_API_KEY", "")
+        self.api_key = "" if local else (api_key or os.environ.get("DEEPSEEK_API_KEY", ""))
         self.temperature = temperature
         self.timeout_s = timeout_s
         self.max_retries = max_retries
@@ -56,24 +58,23 @@ class OpenAIClient:
         Raises:
             LLMRequestError / LLMResponseError
         """
-        if not self.api_key:
+        if not self.local and not self.api_key:
             raise LLMRequestError(
                 "未配置 DEEPSEEK_API_KEY（请 export DEEPSEEK_API_KEY=...）。")
 
-        url = "%s/v1/chat/completions" % self.base_url
+        url = self.base_url + ("/chat/completions" if self.base_url.endswith("/v1") else "/v1/chat/completions")
         headers = {
-            "Authorization": "Bearer %s" % self.api_key,
             "Content-Type": "application/json",
         }
+        if self.api_key:
+            headers["Authorization"] = "Bearer %s" % self.api_key
         payload = {
             "model": self.model,
             "messages": messages,
             "temperature": self.temperature,
-            # DeepSeek V4 defaults to thinking mode.  The control agent uses
-            # deterministic non-thinking tool calls as explicitly selected by
-            # the operator.
-            "thinking": {"type": "disabled"},
         }
+        if not self.local:
+            payload["thinking"] = {"type": "disabled"}
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice

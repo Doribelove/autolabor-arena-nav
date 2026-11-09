@@ -150,6 +150,11 @@ def unresolved_reference_error(plan, text, anchor=None):
 
 def relative_targets(text):
     text = unicodedata.normalize("NFKC", text).lower()
+    # Spoken commands commonly insert a movement verb or use centimetres.
+    # Normalise only an explicit direction + distance, never infer a distance.
+    text = re.sub(r"(向前|往前|向后|往后|向左|往左|向右|往右)\s*(?:移动|行驶|走|挪动|挪)\s*", r"\1", text)
+    text = re.sub(r"(" + NUMBER + r")\s*(厘米|公分|cm\b|毫米|mm\b)",
+                  lambda m: str(number(m[1]) / (1000 if m[2] in ('毫米', 'mm') else 100)) + '米', text)
     targets = []
     for clause in re.split(r"然后|接着|最后|再|[。;；]", text):
         values = [0.0, 0.0, None]
@@ -183,6 +188,11 @@ def navigation_error(plan, texts, anchor=None):
         args = step["arguments"]
         keys, candidates = (("x_m", "y_m", "yaw_deg"), map_points) if tool == "navigate_map_pose" else (
             ("forward_m", "left_m", "delta_yaw_deg"), offsets)
+        for candidate in candidates:
+            if (candidate[2] is None and args.get(keys[2]) is not None and
+                    all(args.get(k) is not None and math.isclose(float(args[k]), v, abs_tol=1e-6, rel_tol=0.)
+                        for k, v in zip(keys[:2], candidate[:2]))):
+                return "朝向/转角缺少用户明确点位依据，必须删除参数%s，不能填0。保留已给出的两个位置参数。" % keys[2]
         if not any(all((args.get(k) is None if value is None else
                        args.get(k) is not None and math.isclose(float(args[k]), value, abs_tol=1e-6, rel_tol=0.0))
                        for k, value in zip(keys, candidate)) for candidate in candidates):

@@ -41,7 +41,8 @@ with lock:
         'quaternion':[transform.transform.rotation.x,transform.transform.rotation.y,transform.transform.rotation.z,transform.transform.rotation.w]},
         'hybrid_protocol':rospy.get_param('/move_base/CoverageGlobalPlanner/tuning_persistence_protocol',0),
         'transit_protocol':rospy.get_param('/coverage_manager/tuning_persistence_protocol',0),
-        'teb_service':master.lookupService('/move_base/TebLocalPlannerROS/set_parameters'),
+        'local_planner':rospy.get_param('/move_base/base_local_planner'),
+        'local_planner_service':master.lookupService(rospy.get_param('/move_base/local_planner_namespace','/move_base/TebLocalPlannerROS')+'/set_parameters'),
         'final_cmd_peak':peak[0],'motion_enabled':rospy.get_param('/nvidia_cmd_vel_watchdog/motion_enabled')}
 Path(os.environ['CONBINE_PROBE_OUTPUT']).write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
 for topic in ('/move_base/global_costmap/costmap','/move_base/local_costmap/costmap'):

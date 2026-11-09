@@ -289,6 +289,7 @@ struct TelemetrySnapshot
   DiagnosticSnapshot image_quality_diagnostic;
 
   bool map_received = false;
+  std::string auto_pose_status;
   ros::WallTime map_received_at;
   std::uint64_t map_message_count = 0;
   unsigned int map_width = 0;
@@ -338,6 +339,7 @@ private Q_SLOTS:
   void fitOverviewMapView();
   void followOverviewVehicle();
   void selectInitialPoseTool();
+  void requestAutomaticInitialPose();
   void toggleOverview3dMap();
   void toggleMappingHistoryCloud();
   void toggleGlobalCostmap();
@@ -594,6 +596,7 @@ private:
   ros::Subscriber coverage_preset_subscriber_;
   std::vector<geometry_msgs::Point> coverage_preset_points_;
   ros::Subscriber coverage_status_subscriber_;
+  ros::Subscriber auto_pose_status_subscriber_;
   ros::Subscriber ai_status_subscriber_;
   ros::Subscriber ai_event_subscriber_;
   ros::Publisher relative_goal_publisher_;
@@ -654,6 +657,10 @@ private:
   QLabel* rviz_map_instruction_ = nullptr;
   QPushButton* rviz_fit_map_button_ = nullptr;
   QPushButton* rviz_initial_pose_button_ = nullptr;
+  QPushButton* rviz_auto_pose_button_ = nullptr;
+  QLabel* rviz_auto_pose_status_ = nullptr;
+  bool auto_pose_request_pending_ = false;
+  void updateAutomaticInitialPose(const TelemetrySnapshot& data, bool map_ready);
   QPushButton* rviz_follow_vehicle_button_ = nullptr;
   QPushButton* rviz_3d_map_button_ = nullptr;
   QPushButton* rviz_global_costmap_button_ = nullptr;

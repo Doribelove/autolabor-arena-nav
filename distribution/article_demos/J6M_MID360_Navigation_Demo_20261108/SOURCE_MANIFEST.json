@@ -1,0 +1,104 @@
+[
+  {
+    "file": "project_extract/src/scripts/robot_bringup/src/livox_custom_to_pointcloud.cpp",
+    "project_source": "src/scripts/robot_bringup/src/livox_custom_to_pointcloud.cpp",
+    "bytes": 9366,
+    "sha256": "18960af5fe1cb4723d86e135428524c1b74df2b36522baa328dec6db27fa962c"
+  },
+  {
+    "file": "project_extract/src/scripts/robot_bringup/scripts/mid360_scan_guard.py",
+    "project_source": "src/scripts/robot_bringup/scripts/mid360_scan_guard.py",
+    "bytes": 3495,
+    "sha256": "964c7a71cf76fe9493ac4426af2e936232e5b8b285a0f92014d04a40b3aa8d68"
+  },
+  {
+    "file": "project_extract/src/scripts/robot_bringup/launch/scan_mid360_avoidance.launch",
+    "project_source": "src/scripts/robot_bringup/launch/scan_mid360_avoidance.launch",
+    "bytes": 3839,
+    "sha256": "8fbb4dc2701d476dc453d89bf6437633e10ed67601a9f8644e8f5afdfd12b261"
+  },
+  {
+    "file": "project_extract/src/scripts/robot_bringup/launch/fast_lio.launch",
+    "project_source": "src/scripts/robot_bringup/launch/fast_lio.launch",
+    "bytes": 1120,
+    "sha256": "22512e52a150b243039c1b388fa238fba205d7458a2a8709c052aaf8cc451606"
+  },
+  {
+    "file": "project_extract/src/scripts/robot_bringup/package.xml",
+    "project_source": "src/scripts/robot_bringup/package.xml",
+    "bytes": 1542,
+    "sha256": "badb5133cb92c9057b995332b809dc3583e430631cc2769c8466b1b29355d5b3"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/FAST_LIO/config/mid360.yaml",
+    "project_source": "src/localization_fastlio/FAST_LIO/config/mid360.yaml",
+    "bytes": 1534,
+    "sha256": "7adf28955657edec01df734c702227d284d861e1ac95261a07f700b77bf6ae0e"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/FAST_LIO/launch/mapping_mid360.launch",
+    "project_source": "src/localization_fastlio/FAST_LIO/launch/mapping_mid360.launch",
+    "bytes": 1168,
+    "sha256": "0e4a132239db8769d01a8336f142ef8560dd924bff73147cd3318535464ff0d3"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/FAST_LIO/LICENSE",
+    "project_source": "src/localization_fastlio/FAST_LIO/LICENSE",
+    "bytes": 18092,
+    "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/fast_lio_localization/src/fast_lio_map_localizer.cpp",
+    "project_source": "src/localization_fastlio/fast_lio_localization/src/fast_lio_map_localizer.cpp",
+    "bytes": 32397,
+    "sha256": "fa3b198213bdf46a675b1abac19aa48aa3db1274ee9c93c2e8f06551da049605"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/fast_lio_localization/config/mid360.yaml",
+    "project_source": "src/localization_fastlio/fast_lio_localization/config/mid360.yaml",
+    "bytes": 624,
+    "sha256": "d7de6415665d5f7d3c722a451648303a2ab459bbe669daa6da5d240589b7612f"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/fast_lio_localization/launch/known_map_localization.launch",
+    "project_source": "src/localization_fastlio/fast_lio_localization/launch/known_map_localization.launch",
+    "bytes": 1339,
+    "sha256": "f361a6001ae28ec92aac48b82f143f2678fdddaea86845cf3b835b42d86b0d96"
+  },
+  {
+    "file": "project_extract/src/localization_fastlio/fast_lio_localization/package.xml",
+    "project_source": "src/localization_fastlio/fast_lio_localization/package.xml",
+    "bytes": 850,
+    "sha256": "3f479165b8d1c24731d78b69fa1a9b2abf8f14efb4883b342f2edc01684e0d75"
+  },
+  {
+    "file": "project_extract/src/navigation_arena/igo_local_planner/igo_plugin.xml",
+    "project_source": "src/navigation_arena/igo_local_planner/igo_plugin.xml",
+    "bytes": 324,
+    "sha256": "3faf13d9833f46fcecb318fccecd020074f92f7db27eb72abff2517c1b91a5b4"
+  },
+  {
+    "file": "project_extract/src/navigation_arena/igo_local_planner/package.xml",
+    "project_source": "src/navigation_arena/igo_local_planner/package.xml",
+    "bytes": 927,
+    "sha256": "3617ce5f68dbd53986325c0f752ea688dc7362368ed5f6aaf77c669799035164"
+  },
+  {
+    "file": "project_extract/src/navigation_arena/igo_local_planner/config/igo.yaml",
+    "project_source": "src/navigation_arena/igo_local_planner/config/igo.yaml",
+    "bytes": 459,
+    "sha256": "e7b166cc1c95a0bc5fbbba7f42420258e4c56d111e15f7e8707fbcb9650fbfc6"
+  },
+  {
+    "file": "project_extract/scripts/conbine_live/run_inner.sh",
+    "project_source": "scripts/conbine_live/run_inner.sh",
+    "bytes": 3459,
+    "sha256": "8e56cae2585148978b19c089609848efbd6872dcc8c366f9b1489133073848ff"
+  },
+  {
+    "file": "project_extract/j6m_fastlio_navigation.session.launch",
+    "project_source": "runtime/conbine_live/session-20261107_203315-2/payload/overlay/share/autolabor_dual_host/launch/j6m_fastlio_navigation.launch",
+    "bytes": 9975,
+    "sha256": "ccc13005f82493548c9dbc6cf12ddedf225cc77367d36ddab528dadd45a7da13"
+  }
+]

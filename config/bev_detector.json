@@ -1,0 +1,4 @@
+{
+  "backend": "fcos_selftest_bpu",
+  "detection_cameras": ["front"]
+}

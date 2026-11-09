@@ -36,6 +36,8 @@ install(DIRECTORY launch config
 install(FILES README.md
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}
 )
+catkin_install_python(PROGRAMS scripts/automatic_initial_pose.py scripts/global_pose_search.py
+  DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 
 if(CATKIN_ENABLE_TESTING)
   catkin_add_nosetests(test/test_known_map_localizer_contract.py)

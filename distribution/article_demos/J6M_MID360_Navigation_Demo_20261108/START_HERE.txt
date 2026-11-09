@@ -1,0 +1,6 @@
+J6M MID360 navigation article demo
+
+1. Read README.md (UTF-8).
+2. Open figures/data_chain.png.
+3. Run: python scripts/height_demo.py
+4. Check sources: python scripts/check_bundle.py

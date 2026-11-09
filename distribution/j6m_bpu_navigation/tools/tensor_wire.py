@@ -8,7 +8,9 @@ import time
 
 MAGIC = b'J6T1'
 PREFIX = struct.Struct('!4sII')
-MAX_HEADER = 32768
+# Four views can each return the existing100-detection limit. Their full
+# floating-point coordinates exceed32KiB; retain all detections in one frame.
+MAX_HEADER = 128 * 1024
 MAX_PAYLOAD = 64 * 1024 * 1024
 
 

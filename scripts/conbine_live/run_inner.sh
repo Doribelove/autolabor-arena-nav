@@ -27,6 +27,12 @@ if [[ "${1:-run}" == check ]]; then
   python3 -B - <<'PY'
 from pathlib import Path
 import xml.etree.ElementTree as ET
+igo=Path('/tmp/overlay/lib/libigo_local_planner.so')
+if igo.exists():
+    import ctypes
+    ctypes.CDLL(str(igo))
+    from igo_local_planner.cfg import IGOConfig
+    print('IGO local planner ABI/config: OK')
 for package in Path('/tmp/overlay/share').iterdir():
     manifest=ET.parse(package/'package.xml').getroot()
     exports=manifest.find('export')

@@ -8,6 +8,7 @@
 #include <ros/xmlrpc_manager.h>
 #include <nav_msgs/Path.h>
 #include <geometry_msgs/PolygonStamped.h>
+#include <std_srvs/Trigger.h>
 #include <tf2_ros/static_transform_broadcaster.h>
 #include <rviz/visualization_frame.h>
 #include <rviz/visualization_manager.h>
@@ -397,6 +398,39 @@ protected:
     }
   }
 
+  void verifyAutomaticPoseButtonOnlyRequestsOnClick()
+  {
+    int calls = 0;
+    ros::NodeHandle node;
+    auto service = node.advertiseService<std_srvs::Trigger::Request, std_srvs::Trigger::Response>(
+        "/fast_lio/auto_initialize", [&calls](std_srvs::Trigger::Request&, std_srvs::Trigger::Response& r) {
+          ++calls; r.success = true; r.message = "test request accepted"; return true;
+        });
+    window_->static_map_mode_ = true;
+    TelemetrySnapshot data;
+    data.auto_pose_status = "{\"state\":\"IDLE\",\"busy\":false}";
+    window_->updateAutomaticInitialPose(data, true);
+    auto* button = window_->findChild<QPushButton*>("autoPoseButton");
+    ASSERT_NE(nullptr, button);
+    ASSERT_TRUE(button->isEnabled());
+    for (int i=0; i<20; ++i) {ros::spinOnce(); QApplication::processEvents(); QThread::msleep(5);}
+    EXPECT_EQ(0, calls);
+    button->click(); button->click();
+    for (int i=0; i<300 && window_->auto_pose_request_pending_; ++i) {
+      ros::spinOnce(); QApplication::processEvents(); QThread::msleep(5);
+    }
+    EXPECT_FALSE(window_->auto_pose_request_pending_);
+    EXPECT_EQ(1, calls);
+    data.auto_pose_status = "{\"state\":\"SEARCHING\",\"busy\":true}";
+    window_->updateAutomaticInitialPose(data, true);
+    EXPECT_FALSE(button->isEnabled());
+    data.auto_pose_status = "{\"state\":\"AMBIGUOUS_OR_NO_MATCH\",\"busy\":false}";
+    window_->updateAutomaticInitialPose(data, true);
+    EXPECT_TRUE(button->isEnabled());
+    EXPECT_TRUE(window_->rviz_auto_pose_status_->text().contains(QStringLiteral("未设置初值")));
+    EXPECT_EQ(1, calls);
+  }
+
   std::unique_ptr<MainWindow> window_;
 };
 
@@ -533,6 +567,11 @@ TEST_F(RvizCallbackIsolationTest, NavigationTuningPageContainsAllThreeParameterG
     }
   }
   EXPECT_TRUE(expected.empty());
+}
+
+TEST_F(RvizCallbackIsolationTest, AutomaticPoseOnlyRequestsOnClick)
+{
+  verifyAutomaticPoseButtonOnlyRequestsOnClick();
 }
 
 TEST_F(RvizCallbackIsolationTest, SurroundSwitchingCoexistsWithNavigationTuning)

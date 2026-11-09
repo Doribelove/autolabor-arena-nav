@@ -1,4 +1,5 @@
 <launch>
+  <arg name="local_planner" default="teb"/>
   <arg name="start_relays" default="true"/>
   <arg name="start_fast_lio" default="true"/>
   <arg name="start_scan" default="true"/>
@@ -91,6 +92,7 @@
          the sole publisher of the cross-machine /cmd_vel_safe lease. -->
     <include file="$(find robot_bringup)/launch/navigation_j6m.launch">
       <arg name="localization_source" value="fast_lio"/>
+      <arg name="local_planner" value="$(arg local_planner)"/>
       <arg name="start_rviz" value="false"/>
       <arg name="goal_slowdown_enabled" value="false"/>
       <arg name="output_cmd_vel_topic" value="/cmd_vel_navigation"/>

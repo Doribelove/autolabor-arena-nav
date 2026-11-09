@@ -65,7 +65,9 @@ class ROSBackend:
             "mode_status": "/fod_navigation_mode/status",
             "visual_status": "/fod_visual_servo/status",
             "chassis": "/m2_driver/chassis_info",
+            "bev_status": "/bev_cleaner/status",
         }
+        self._visual_backend = os.environ.get("SWEEPER_VISUAL_BACKEND", "legacy")
         if topics:
             self._topics.update(topics)
         self._coverage_root = os.environ.get(
@@ -176,6 +178,8 @@ class ROSBackend:
                              self._cache("mode"), queue_size=5),
             rospy.Subscriber(self._topics["visual_status"], String,
                              self._cache("visual"), queue_size=5),
+            rospy.Subscriber(self._topics["bev_status"], String,
+                             self._cache("bev"), queue_size=5),
             rospy.Subscriber(self._topics["chassis"], ChassisStatusInfo,
                              self._cache("chassis"), queue_size=5),
             self._status_sub,
@@ -852,6 +856,13 @@ class ROSBackend:
                                     (coverage.active or coverage.batch_active)),
             "navigation": json.loads(self.get_navigation_status().text),
         }
+        try:
+            session = self._rospy.get_param('/conbine/session', {})
+            if session:
+                result['navigation_session'] = {key: session.get(key) for key in (
+                    'motion_enabled', 'chassis_enabled', 'local_planner', 'mapping_mode', 'map_id')}
+        except Exception:
+            pass
         if capture_map_pose:
             result["map_pose"], result["map_pose_error"] = self._capture_map_pose()
         if odom is not None:
@@ -992,6 +1003,16 @@ class ROSBackend:
         return ToolResult(_json(result))
 
     def get_visual_servo_status(self):
+        if self._visual_backend == "bev":
+            self._ensure()
+            data = self._parse_json_message(self._snapshot("bev", 2.0))
+            if not data:
+                return ToolResult(_json({"backend": "bev", "state": "UNAVAILABLE",
+                                         "reason": "/bev_cleaner/status 未就绪"}), True)
+            data["backend"] = "bev"
+            with self._lock:
+                data["ai_owned"] = self._ai_visual_owned and data.get("round_id") == self._ai_visual_session_id
+            return ToolResult(_json(data))
         mode = self._parse_json_message(self._snapshot("mode", 2.0))
         visual = self._parse_json_message(self._snapshot("visual", 2.0))
         with self._lock:
@@ -1722,6 +1743,8 @@ class ROSBackend:
             self._visual_submit_lock.release()
 
     def _start_spot_cleaning_locked(self):
+        if self._visual_backend == "bev":
+            return self._start_bev_cleaning()
         with self._lock:
             if self._ai_visual_owned:
                 return ToolResult("上次AI视觉会话尚未确认退出，请先停止该会话。", True)
@@ -1823,6 +1846,8 @@ class ROSBackend:
 
     def stop_spot_cleaning(self):
         self._ensure()
+        if self._visual_backend == "bev":
+            return self._stop_bev_cleaning()
         with self._lock:
             owned = self._ai_visual_owned
         if not owned:
@@ -1843,3 +1868,49 @@ class ROSBackend:
             with self._lock:
                 self._ai_visual_owned = False
         return ToolResult(response.message, not response.success)
+
+    def _start_bev_cleaning(self):
+        """Dispatch the current production coordinator, preserving its round ID."""
+        before = self._parse_json_message(self._wait_snapshot("bev", 2.0, 2.5))
+        if not before:
+            return ToolResult("BEV清扫状态未就绪。", True)
+        if before.get("active") or self._coverage_busy():
+            return ToolResult("已有清扫任务正在执行。", True)
+        from std_srvs.srv import Trigger
+        try:
+            self._rospy.wait_for_service("/bev_cleaner/start", timeout=2.0)
+            response = self._rospy.ServiceProxy("/bev_cleaner/start", Trigger)()
+        except Exception as exc:
+            return ToolResult("BEV清扫启动应答未确认：%s" % exc, True)
+        if not response.success:
+            return ToolResult(response.message, True)
+        deadline = time.monotonic() + self._visual_start_timeout
+        while time.monotonic() < deadline:
+            data = self._parse_json_message(self._snapshot("bev", 2.0))
+            round_id = data.get("round_id", "")
+            if session_id_valid(round_id) and round_id != before.get("round_id"):
+                with self._lock:
+                    self._ai_visual_session_id = round_id
+                    self._ai_visual_owned = True
+                return ToolResult(_json({"backend": "bev", "round_id": round_id,
+                                         "accepted": True, "state": data.get("state")}))
+            time.sleep(.03)
+        return ToolResult("BEV已应答启动，但未收到新round_id；未开始后续任务。", True)
+
+    def _stop_bev_cleaning(self):
+        data = self._parse_json_message(self._snapshot("bev", 2.0))
+        with self._lock:
+            owned, identity = self._ai_visual_owned, self._ai_visual_session_id
+        if not owned or data.get("round_id") != identity:
+            return ToolResult("当前BEV任务不属于本AI会话。", True)
+        if data.get("active") is False:
+            with self._lock:
+                self._ai_visual_owned = False
+            return ToolResult(_json(data))
+        from std_srvs.srv import Trigger
+        try:
+            self._rospy.wait_for_service("/bev_cleaner/cancel", timeout=2.0)
+            response = self._rospy.ServiceProxy("/bev_cleaner/cancel", Trigger)()
+            return ToolResult(response.message, not response.success)
+        except Exception as exc:
+            return ToolResult("BEV清扫取消失败：%s" % exc, True)

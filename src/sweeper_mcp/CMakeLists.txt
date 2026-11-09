@@ -46,6 +46,7 @@ catkin_install_python(PROGRAMS
   scripts/mcp_sweeper_server.py
   scripts/sweeper_ai_node.py
   scripts/whisper_asr_worker.py
+  scripts/mobile_asr_worker.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
@@ -60,8 +61,11 @@ install(DIRECTORY launch config
   PATTERN "sweeper_mcp.yaml" EXCLUDE
 )
 
+install(DIRECTORY mobile DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION})
+
 if(CATKIN_ENABLE_TESTING)
   catkin_add_nosetests(scripts/test_mcp_protocol.py)
+  catkin_add_nosetests(scripts/test_local_qwen.py)
   catkin_add_nosetests(scripts/test_agent_planning.py)
   catkin_add_nosetests(scripts/test_asr_authorization.py)
   catkin_add_nosetests(scripts/test_asr_worker.py)

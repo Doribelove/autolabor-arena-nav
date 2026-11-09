@@ -476,9 +476,9 @@ def main():
     config = json.loads(Path(args.config).read_text())
     bev = GroundBev(config)  # Validate before acquiring devices or launching any remote process.
     config = bev.config
-    if not args.board_root.startswith('/map/conbine_camera/') or any(
+    if not args.board_root.startswith(('/map/conbine_camera/', '/userdata/conbine_camera/')) or any(
             c not in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_-' for c in args.board_root):
-        raise ValueError('Expected private /map/conbine_camera path')
+        raise ValueError('Expected private /map/conbine_camera or /userdata/conbine_camera path')
     ports = [c['rx1_port'] for c in config['cameras'].values() if c['source'] == 'j6m_hardware_gdc']
     manifest = json.loads((assets/'manifest.json').read_text())
     if sorted(ports) != sorted(manifest['ports']):

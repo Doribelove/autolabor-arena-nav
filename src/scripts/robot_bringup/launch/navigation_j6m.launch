@@ -1,6 +1,7 @@
 <launch>
   <!-- Headless J6M move_base + TEB entry. It intentionally has no RViz,
        robot model, simulator package, or evaluation sidecar dependency. -->
+  <arg name="local_planner" default="teb"/>
   <arg name="localization_source" default="gps"/>
   <arg name="start_rviz" default="false"/>
   <arg name="planner_frequency" default="1.0"/>
@@ -114,7 +115,11 @@
          navigation, including TEB's optimization polygon. -->
     <rosparam file="$(find robot_bringup)/config/vehicle_footprint.yaml" command="load"/>
 
-    <param name="base_local_planner" value="teb_local_planner/TebLocalPlannerROS"/>
+    <param name="base_local_planner" value="$(eval 'igo_local_planner/IGOLocalPlannerROS' if arg('local_planner') == 'igo' else 'teb_local_planner/TebLocalPlannerROS')"/>
+    <param name="local_planner_namespace" value="$(eval '/move_base/IGOLocalPlannerROS' if arg('local_planner') == 'igo' else '/move_base/TebLocalPlannerROS')"/>
+    <rosparam if="$(eval arg('local_planner') == 'igo')" file="$(find igo_local_planner)/config/igo.yaml" command="load"/>
+    <!-- IGO always needs chassis twist; FAST-LIO's pose odometry has zero twist. -->
+    <param if="$(eval arg('local_planner') == 'igo')" name="IGOLocalPlannerROS/odom_topic" value="/odom"/>
     <param if="$(arg coverage_enabled)" name="base_global_planner"
            value="autolabor_coverage/CoverageGlobalPlanner"/>
     <param name="controller_frequency" type="double" value="10.0"/>

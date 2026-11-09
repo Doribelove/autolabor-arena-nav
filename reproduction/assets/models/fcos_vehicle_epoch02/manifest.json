@@ -1,0 +1,230 @@
+{
+  "updated": "2026-11-09T11:09:39.029915+08:00",
+  "name": "FCOS EfficientNet-B3 six classes, supplied physical objects, epoch02",
+  "checkpoint": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_epoch02.pt",
+    "sha256": "06c44d665c8af4a59d15116fe41530ad63f98b8d1833be36e16056485cdd68d8",
+    "bytes": 38194331
+  },
+  "float_onnx": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_float.onnx",
+    "sha256": "254652b55ac098a108f4a6cdf1bf4334df293cebdf6ab758bb94acdd84e6e579"
+  },
+  "class_mapping": [
+    {
+      "class_id": 0,
+      "name": "cigarette",
+      "is_trash": true
+    },
+    {
+      "class_id": 1,
+      "name": "paper",
+      "is_trash": true
+    },
+    {
+      "class_id": 2,
+      "name": "leaf",
+      "is_trash": true
+    },
+    {
+      "class_id": 3,
+      "name": "stone",
+      "is_trash": true
+    },
+    {
+      "class_id": 4,
+      "name": "bottle",
+      "is_trash": true
+    },
+    {
+      "class_id": 5,
+      "name": "person",
+      "is_trash": false
+    }
+  ],
+  "input": {
+    "shape": [
+      1,
+      3,
+      1280,
+      1280
+    ],
+    "float_contract": "normalized_yuv444, (pixel-128)/128",
+    "runtime": "NV12; compiler performs mean128 scale1/128",
+    "aspect_resize": "top-left black pad"
+  },
+  "selected_epoch": 2,
+  "selection_policy": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/vehicle_target_selection_policy.json",
+  "data_manifest_sha256": "d42b45a5a1cfb6d5245a91d2e5e5a4b304e7d996831521e636a0405f53cf62f1",
+  "supplied_vehicle_validation": {
+    "images": 104,
+    "ap50": {
+      "cigarette": 1.0,
+      "paper": 0.9872701555869875,
+      "leaf": 0.817166590393278,
+      "stone": 0.9783978397839781,
+      "bottle": 0.8347930946940848,
+      "person": null
+    },
+    "five_class_mean_ap50": 0.9235255360916657,
+    "report_sha256": "f001c91b19749cbfddb5f590a5b1bb27384ac7f4c7e2c0a7f553b6d60482021e"
+  },
+  "original_public_validation": {
+    "images": 166,
+    "ap50": {
+      "cigarette": 0.22724798883269942,
+      "paper": 0.35082410845670525,
+      "leaf": 1.0,
+      "stone": 1.0,
+      "bottle": 0.6867030611867244,
+      "person": 0.996685772909416
+    },
+    "report_sha256": "5078151ae80108a50b748c23387c5cb483338c5837c8efb13986210210441a08"
+  },
+  "float_reference_operating_points": {
+    "cigarette": {
+      "threshold": 0.6720672845840454,
+      "tp": 100,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "paper": {
+      "threshold": 0.4935719072818756,
+      "tp": 12,
+      "fp": 2,
+      "precision": 0.8571428571428571,
+      "recall": 1.0
+    },
+    "leaf": {
+      "threshold": 0.4446500837802887,
+      "tp": 194,
+      "fp": 33,
+      "precision": 0.8546255506607929,
+      "recall": 0.7854251012145749
+    },
+    "stone": {
+      "threshold": 0.4924093186855316,
+      "tp": 8,
+      "fp": 0,
+      "precision": 1.0,
+      "recall": 0.8888888888888888
+    },
+    "bottle": {
+      "threshold": 0.4248695373535156,
+      "tp": 24,
+      "fp": 2,
+      "precision": 0.9230769230769231,
+      "recall": 0.8275862068965517
+    },
+    "person": null
+  },
+  "float_reference_person_operating_point": {
+    "threshold": 0.4763396382331848,
+    "tp": 78,
+    "fp": 6,
+    "precision": 0.9285714285714286,
+    "recall": 1.0
+  },
+  "final_runtime_thresholds_locked": true,
+  "calibration_train_frames": 64,
+  "calibration_target_frames": 20,
+  "parameter_storage_proof": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/vehicle_target_posttraining_bpu_v2/ptq_unshared/export/verification.json",
+    "sha256": "cfafe4e09eaee09f0291d9f5e4486e1da75ec907287c786473fb757f4509fdd2",
+    "cloned_uses": 88,
+    "actual15_outputs_exact": true
+  },
+  "hbm_status": "compiled_nash_m_and_actual_board_protocol_validated",
+  "production_activated": true,
+  "final_tests_scored": false,
+  "independent_metric_xy_measured": false,
+  "scope": "User-accepted supplied-object model. Production input: front ZED left RGB only; other3 cameras remain BEV/Qt only. Five trash classes; person is nontrash. Validation is saved-frame/known-object evidence, not an official score or live metricXY measurement. Original generic best and profile are retained.",
+  "hbm": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_e2_nash_m.hbm",
+    "sha256": "fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a",
+    "bytes": 20775656,
+    "board_path": "/userdata/conbine_navigation/models/fcos_vehicle/fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a/model.hbm",
+    "bpu_subnets": 1
+  },
+  "deployment_profile": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/selected_vehicle_best/deployment_profile.json",
+    "sha256": "c3e23c52bb72dedc6edbbcd4e54fdca59cead39d38180e8da220bd91ffd41fa1"
+  },
+  "detector_config": {
+    "path": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/selected_vehicle_best/bev_detector.json",
+    "sha256": "387f56a58d863106f660ff3e782cfadc1156ec3093d370adfe37ff608deb4989",
+    "detection_cameras": [
+      "front"
+    ],
+    "bev_cameras": [
+      "front",
+      "left",
+      "right",
+      "rear"
+    ]
+  },
+  "class_confidence_thresholds": {
+    "cigarette": 0.5677410960197449,
+    "paper": 0.6082130074501038,
+    "leaf": 0.4579240381717682,
+    "stone": 0.6,
+    "bottle": 0.39562660455703735,
+    "person": 0.5126294493675232
+  },
+  "user_acceptance": {
+    "quote": "效果足够了,足够好了",
+    "mode": "Keep current measured version; do not continue numerical optimization",
+    "previous_numeric_targets_are_not_claimed_met": true
+  },
+  "optimization_status": "stopped_by_user_acceptance",
+  "bpu_nv12_vehicle_validation": {
+    "images": 104,
+    "ap50": {
+      "cigarette": 1.0,
+      "paper": 0.993145468392993,
+      "leaf": 0.7940071992101028,
+      "stone": 0.9783978397839781,
+      "bottle": 0.8068440218711698,
+      "person": null
+    },
+    "five_class_mean_ap50": 0.9144789058516487
+  },
+  "bpu_jpeg_vehicle_validation": {
+    "images": 104,
+    "ap50": {
+      "cigarette": 1.0,
+      "paper": 0.993145468392993,
+      "leaf": 0.7920440836000463,
+      "stone": 0.9772277227722775,
+      "bottle": 0.8408587949554107,
+      "person": null
+    },
+    "protocol_report": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/vehicle_user_accepted_deployment_v2/protocol_vehicle_val/comparison.json"
+  },
+  "front_only_validation": {
+    "path": "/home/slam/robot_j6m_ws_conbine/validation/fcos_focus_20261108/front_only_20261109/verification.json",
+    "sha256": "756bf76c222c855ce90aa6b94d2c5cb147f49e2fbea1b58185fcff2f7f46f5d9",
+    "saved_groups": 32,
+    "front_updates_per_s": 15.853681357749826,
+    "host_call_p95_ms": 67.69108839798719,
+    "bpu_task_p95_ms": 26.9932794,
+    "scope": "Saved outdoor camera images, actual persistent J6M model, front-only JPEG94 inference; CPU projection uses saved calibration. BV02 envelope check uses placeholder BEV bytes only. No live camera, Qt, navigation, TF/map, motion or recording. Timing excludes live acquisition/BEV encoding/ROS/map publication; not a live update-rate or localization-accuracy measurement."
+  },
+  "previous_profile_backup": "/home/slam/robot_j6m_ws_conbine/runtime/fcos_goal_20261108/vehicle_user_accepted_deployment_v2/selftest_fcos.before.json",
+  "original_full_numeric_goal_complete": false,
+  "runtime_threshold_adjustments": [
+    {
+      "at": "2026-11-09T11:08:02.383068+08:00",
+      "requested_by_user": "识别框有点敏感,把雨伞也识别进去了,可以适当增大阈值",
+      "class": "stone",
+      "before": 0.3158809244632721,
+      "after": 0.6,
+      "reason": "Live umbrella misclassified as stone at about0.47-0.52 confidence; increase the stone display/observation threshold. Model weights unchanged.",
+      "source": "live_scene_manual_adjustment",
+      "previous_profile_backup": "/home/slam/robot_j6m_ws_conbine/validation/bpu6_threshold_20261109_110802/selftest_fcos.before.json",
+      "new_validation_precision_recall_measured": false
+    }
+  ],
+  "latest_live_threshold_verification": "/home/slam/robot_j6m_ws_conbine/validation/bpu6_threshold_20261109_110802/verification.json"
+}

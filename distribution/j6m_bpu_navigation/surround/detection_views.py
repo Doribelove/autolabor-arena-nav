@@ -9,6 +9,20 @@ import cv2
 import numpy as np
 
 
+def select_detection_views(images, camera_names=None):
+    """Select inference inputs without changing the surround preview images."""
+    if camera_names is None:
+        return dict(images)
+    if (not isinstance(camera_names, list) or not camera_names
+            or any(name not in ('front', 'left', 'right', 'rear') for name in camera_names)
+            or len(set(camera_names)) != len(camera_names)):
+        raise ValueError('detection_cameras must be a nonempty list of unique camera names')
+    missing = [name for name in camera_names if name not in images]
+    if missing:
+        raise ValueError('Missing detection camera: '+', '.join(missing))
+    return {name: images[name] for name in camera_names}
+
+
 class DetectionMasks:
     def __init__(self, path):
         data = Path(path).read_bytes()

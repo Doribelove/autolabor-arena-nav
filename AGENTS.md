@@ -5,6 +5,1221 @@
 本节与该文件是当前规则，下方旧记录中的固定禁动、仅观察及未授权表述属于历史；
 在本地项目规则范围内，用户最新明确要求优先于项目文件和历史交接。
 
+2026-11-09 11:28关闭更新（用户要求关闭完整导航和相机）：
+已正常live-stop，session-20261109_105655-2板端guardian退出码0；主Qt/导航/底盘/清扫节点退出。
+独立BPU识别/BEV/四路采集/预览Qt及旧camera sender/link实查inactive/MainPID0，两录制也inactive。
+本机ZED及J6M ISX相机锁实际可取得并释放；相关Qt/相机进程无残留，本机11583/11587/18882~18885、
+板端11583/18882/17441/17442无监听，旧receiver inactive。软件停止采集，不代表相机断电。
+六类HBM和仅前视选择、碎石60%阈值均保留，旧地图/标定/录包及userdata运行文件保留。
+当前完整导航、Qt、识别、BEV及四路采集均关闭，本条取代下方仍运行状态；无新录包或运动命令。
+证据validation/full_shutdown_20261109/shutdown_check.json；未提交推送。
+
+2026-11-09 11:08阈值调整（用户反馈雨伞误报，要求适当增大阈值）：
+实读前视将雨伞/周围物体预测stone，约.47~.52；config/selftest_fcos.json仅stone阈值.315880924->.60，
+其余类别阈值及HBM不变。原profile/现场框保存在validation/bpu6_threshold_20261109_110802/。
+正常仅重载bev-yolo识别服务，四路采集/BEV/主Qt及完整导航会话连续保留；未发送运动、清扫或录包命令。
+配置runtime_threshold_adjustments记录现场人工阈值来源，原验证操作点只作为历史，不冒充新阈值的精度复验。
+
+2026-11-09 11:03启动更新（用户要求加载新BPU六类模型的完整导航看效果）：
+已启动session-20261109_105655-2/live2959973，地图仍原8月29日1311x670/0.1m，IGO及完整底盘接口开启。
+主Qt最大化并切到视觉页，四路2969017/BEV2969020/识别2969056实际active，四源序列递增、ZED深度NONE。
+live确认HBM fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a、六类和BPU_CORE_0，
+detection_cameras=[front]、camera_timing仅front，其余三路检测列表为空，约4.9~5fps。
+未把画面中的预测类别当作独立准确率验收，当前只展示效果，不继续训练优化。
+首次/map会话mkdir真实ENOSPC；现config/conbine_live.json增加board_session_root=/userdata/conbine_navigation，
+同原地图/库只读挂载；旧persistent原样复制到userdata并核对coverage.yaml字节一致，旧内容保留。
+namespace/guardian兼容两个私有会话根，session.json显式记录persistent目录，原默认配置仍兼容。
+ISX首次server.pid写/map同样ENOSPC；10项manifest哈希一致的运行包原样复制到userdata/conbine_camera，
+bev_perception默认指向该位置、three_camera_bev允许该私有根；原标定/源码包不改、未清理任何用户数据。
+完整启动内部bwrap无systemd用户bus，已把可选bev_perception启动移到宿主start分支；导航先独立启动，视觉不作依赖。
+本次已在宿主实际启动服务并看到四路Qt实时图。后续正常start自动沿用此入口，无需额外相机窗口。
+目前雷达/IMU/scan/Odometry及底盘反馈仍无消息，定位WAITING_INITIAL_POSE、chassis/avoidance_ready=false，
+地图READY但不是可行驶就绪；未发初值/目标/非零速度/clean-start，两录制inactive/PID0。
+Qt/导航/相机和识别保持运行，本条取代下方全部关闭状态。证据validation/bpu6_navigation_start_20261109/，
+含实际Qt视觉截图、模型/前视选择/四源递增/板端和服务状态。未提交推送，旧地图/标定/release/current保留。
+
+2026-11-09更新（用户“效果足够了,足够好了”，随后指定只在前视部署识别）：
+停止额外896浮点尝试及后续优化，不继续训练、O1或精度搜索。正式采用已实测的v22 epoch02 1280六类FCOS。
+新HBM fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a、20775656字节，
+一个BPU子网，实际持久目录/userdata/conbine_navigation/models/fcos_vehicle/<SHA>/model.hbm。
+原始NV12本批104val烟/纸/叶/石/瓶AP50为1/.993145/.794007/.978398/.806844，均值.914479；
+实际JPEG协议为1/.993145/.792044/.977228/.840859，原公开行人.997140。最终test仍未评分。
+按用户接受当前版本完成accepted-deploy-v2：真实166+104JPEG验证、类别阈值及32组四路基准通过，
+config/selftest_fcos.json已切trained_selftest6；旧profile备份在vehicle_user_accepted_deployment_v2/selftest_fcos.before.json。
+最初accepted-deploy在密集框时32KiB JSON上限失败；已扩tensor_wire MAX_HEADER至128KiB，
+不减框、不重训，同HBM重跑通过；原失败证据保留。
+config/bev_detector.json现在backend=fcos_selftest_bpu、detection_cameras=[front]。
+bev_yolo_server在mask/推理前选择前视，BPU不接收另外三路；camera_detections为其他相机保留空列表，
+四路BEV/Qt预览保持，观测时间仅取实际识别的前视来源，person仍非垃圾。
+实际32组保存室外图像前视协议、原地面投影、非垃圾过滤及四路BV02预览结构通过；
+除前三组预热后前视调用15.8537次/s、host P95 67.6911ms、BPU任务P95 26.9933ms。
+这些不是实时采集/BEV/地图延迟或独立米制验收，服务原刷新周期保持。
+证据validation/fcos_focus_20261108/front_only_20261109/verification.json；固定HBM/权重/ONNX/配置在selected_vehicle_best/。
+用户当前接受取代之前指标优化队列；旧公开AP70/15ms/米制目标不伪称完成，也不自行恢复后续优化。
+完整启动沿用bev_perception.sh读取新配置；本次Qt/相机/BEV/识别/导航/两录制均inactive/PID0，
+无目标/初值/速度/start/录包，不自动重开。地图/标定/release/current及旧模型不改，未提交推送。
+
+2026-11-08 23:58更新（用户“很好哦 按你建议进行”，继续实物模型BPU部署）：
+新v22已正常完成12/12轮8480.363558秒，训练unit inactive/PID0；冻结选择器最终选epoch02，
+本批五类AP50均值.923525536，烟1/纸.987270/叶.817167/石.978398/瓶.834793；原公开烟.227248/纸.350824，
+因此仅称本批实物定向候选，原公开70%和独立实车米制验收仍未达到，不标goal complete。
+选中权重06c44d665c8af4a59d15116fe41530ad63f98b8d1833be36e16056485cdd68d8，
+ONNX254652b55ac098a108f4a6cdf1bf4334df293cebdf6ab758bb94acdd84e6e579，
+完整权重/ONNX硬链接和modelcard在runtime/fcos_goal_20261108/selected_vehicle_best，旧generic best不覆盖。
+真实64train校准含20本批(前5各4)+44旧图，15路三train浮点等价及88参数存储复制均实际完成。
+原O0 controller2604515→runner2713011→Box64 child2713013仍live(约200%CPU)，多轮default/modelwise校准。
+每次0/8..8/8仅当前轮，不能当总进度；23:58实际第3轮4/8。没有新目标HBM或新目标板验结果；不重启慢作业。
+新增continue_vehicle_speed.py：真实O0双数据集标准COCO量化损失<=.02后，若任务P95>15ms，仅复用保存PTQ做O1，
+再同NV12双板验及保存四视图协议基准；unit autolabor-fcos-vehicle-speed-followup.service实际2728978等待2604515。
+prepare_unshared_o1可选source-job/board-report，实际旧已验证9e模型准备命令通过；不重校准、不改权重。
+SelftestFcosViewsDetector新增可选class_confidence_thresholds，缺失/null默认不变；请求floor仅按需要降低，返回按类别阈值过滤。
+阈值合法(0,1]，person仍非清扫类。旧9e实际32组四视图验证934输出、保留766低于旧全局.4的框，全部满足各自测试阈值。
+这只是接口测试，probe手填阈值不是新模型部署阈值；证据class_threshold_protocol_probe/verification.json。
+新增evaluate_detector_protocol.py：实际JPEG94/SSH/BPU，104/166验证分别评分，超大诊断图片推理时缩至长边1920以满足原2MiB协议，bbox映回原GT。
+实际旧9e在本批104图完整协议已跑通，烟.999902/纸1/叶.158996/石.445545/瓶.759866；非新目标模型精度。
+只读确认/map f_bfree16781312/bavail0；/userdata为独立rw ext4、available1736396800B，可持久存模型；未删任何文件或改挂载。
+新增continue_vehicle_activation.py，unit autolabor-fcos-vehicle-activation.service实际2735392等待2728978：
+只有新候选实测量化/15ms/5Hz通过后，持久复制userdata并验SHA，真实JPEG双验证选P85/R75每类阈值，
+再calibrated32组协议基准；满足后按本轮推荐部署授权原子更新config/selftest_fcos.json，备份原配置。
+若用户期间改profile则保留可审查候选不覆盖，不新增导航门控。该更新仅识别配置，不启动/重启Qt/相机/导航/清扫/录包，不发目标速度。
+截至本条尚未新HBM、未复制userdata或切换active profile；后续结果看3个真实controller，不依赖这份静态记录。
+原18路中心HBM2499b02b...已编译，但旧/map job上传ENOSPC失败，原失败证据保留；本批不依赖该18路模型。
+198脚本及runtime source语法通过；文档/目标配置更新，validation/fcos_focus_20261108/vehicle_deployment_progress_2355.json。
+4原留出JSON/源标注元数据SHA不变，新152test和原finaltest未评分；地图/标定/release/current未改，未提交推送。
+Qt/相机/BEV/YOLO/导航/两录制实查inactive/PID0。若用户要求暂停整个模型工作，先停activation、speed再O0整unit，防止后续接力；不要只停已结束的train。
+
+2026-11-08 20:25更新（用户提供桌面已标注待测实物，明确要求针对性训练）：
+新请求授权本轮新数据训练，旧v14/v21及v15/v18/v20仍inactive/PID0，不恢复旧队列。
+source=/home/slam/Desktop/地平线挑战杯/待测实际数据文件，5单类包按提供场景split导入data_v22_vehicle_targets。
+新增406train/1509框(烟370纸124叶883石24瓶108)，104val/397框；152test保持留出，不评分/训练。
+原1639train2456框回放，共2045图3965框，4原留出JSON字节不变。图像SHA/头尺寸/方向/bbox/COCO-YOLO/精确重复核对通过。
+数据来自用户提供的AI视觉标注包，原标签/排除项不改；按包单类partial监督，不补造未标行人负标签。场景组为按类分组，不称全新实物/全地点独立验收。
+原直接FCOS在104本批val初值烟1/纸.993145/叶.155311/石.445545/瓶.785257，五类均值.6758515；
+旧公开最优six_box1280本批烟.988417/纸1/叶.029703/石.118812/瓶.677495，故本轮从直接FCOS3ef68...继续。
+train_vehicle_targets.py复用4原核心源码不改；实际四CUDA步12.372s通过，7新图+1原人图，六类梯度有限、未知背景梯度严格0。
+新autolabor-fcos-vehicle-target-train.service实际PID2557849在训，12ep1200samples/1280/B2/LR5e-5，.65新/.35旧回放。
+第1轮已完成：本批烟1/纸.947764/叶.824553/石.952475/瓶.859741，均值.9169066；
+公开烟.197164/纸.318476、其余四类保持容差。纸本批降4.538点/公开烟降13.968点，原epoch01保留但当前保留规则不选，不能冒充最终最佳。
+已开始第2轮，不因旧run.json或静态锁误判。traininglog validation/fcos_focus_20261108/vehicle_target_train.log。
+在第1轮完成前冻结vehicle_target_selection_policy.json：本批5类macro为主，保留本批重点和原公开4类，另记录public-focus-balanced。
+select_vehicle_checkpoint.py外部选择与训练器内focus优先候选分开。模型原始epoch/checkpoint和原最佳不覆盖。
+后续autolabor-fcos-vehicle-target-bpu-v2.service实际2604515等待同一真实trainer及正常completed状态，
+按已冻结target候选做64train(前5各4新4旧+8人+16负)校准、共享存储复制、default/nash-mO0、原公开及本批单独实际板验，绝不自动生产切换。
+旧balanced等待器在无child/steps、尚未推理时正常停止并标superseded；source/log保留，未重启trainer/编译。
+prepare_resolution_ptq新增可选target quota、prepare_unshared_fcos_ptq可选source-job，旧默认保留；私有saved evaluator支持/tmp。
+暂停前6类cascade改动仍未实际运行。本轮只扩展compare_focus_images可选配方/no-render并实际跑104本批sixbox对照。
+195私有脚本AST通过。docs/FCOS_VEHICLE_TARGET_TRAINING_20261108.md及目标配置更新，snapshot validation/fcos_focus_20261108/vehicle_target_progress_2025.json。
+导航/Qt/相机/BEV/YOLO/录包实际仍inactive/PID0，无运动/初值/start/录包；地图/标定/release/current未改，未提交推送。
+原公开最终test及本批test未评分，缺独立实车米制GT的状态保持，不能把本批AP50当成自测总评分/独立定位验收。
+
+2026-11-08 19:48更新（用户明确“先暂停训练,告诉我目前最好模型”）：
+已停止v14/v21真实训练及v15/v18/v20续训队列，共5个unit实查inactive/MainPID0，实际trainer进程无残留。
+v14/v21各完成4轮，last.pt/epoch_04等保留，分别写paused_by_user.json记录last权重SHA；原run.json保留其运行时快照，不作live依据。
+目标按用户要求暂停，不自动重启训练/续训。原O1编译及已排队私有板验保留，未要求停止编译；导航/Qt/相机/录包仍关闭。
+按当前六类互斥与双重点类保留规则，推荐浮点six_box1280，固定166val烟纸.392444/.386469，叶石1，瓶.682605/人.998363。
+完整四权重绝对路径/SHA/实际COCO报告固定到runtime/fcos_goal_20261108/selected_best/manifest.json；不是单个完整BPU HBM。
+暂停前新增six_cascade_ops.py及私有worker/validator的可选6类路径，只有AST检查，尚未运行/部署；不得写成整链路已通过。
+证据validation/fcos_focus_20261108/training_paused_1948.json；目标配置paused，最终test/原标注/地图/标定/release/current不变，未提交推送。
+
+2026-11-08 19:40更新（用户问进度，goal active，本轮真实进展）：
+完整unshared主模型O0已真正编译和166图J6M验证，HBM9e1775b3855578b5890cef68e295c4e108b4912d91ab26c01e2d64338cc59939。
+烟/纸/瓶AP50 .323256/.354992/.671392，浮点.336840/.348497/.695149；标准COCO与内部逐类exact。
+瓶子drop .02375794及任务P95 26.98934125ms未达标，decision/NOT_ACCEPTED保留，生产不选。
+同一PTQ ef46cff6788662214db8ae170af52d812aa8744458e286830cd9d6b137642882仅O0->O1真实PID2397304继续；
+原/map板验等待器已在staging前正常停止，新autolabor-fcos-unshared-o1-tmp-validation等待同编译，输出/tmp，不重启编译。
+六类ROI尾3骨干16位HBM194b625f...实际11111ROI完成，纸.314405/石.910891仍差，不采用。
+初验证缺export元数据、随后/map写结果ENOSPC；失败日志/partial保留，同HBM复用完成recovered板验，无重编译。
+只删SHA核实且host完整保存的本次job/results/partial scratch共17820564B；未删地图/用户录包。
+私有ROI worker新增compact job/gzip结果及/tmp staging，同步验证器可复用匹配failed deployment；主检测stager也支持/tmp。
+官方default校准在相同64train/浮点权重上实际生成HBM3a657d62d90b8e9342c7cf6e4d9ec5ca6b36d77c291aac0c50211e33c76df8e8，
+actual1Bpu/11111ROI烟纸.398089/.372682、石1、瓶.650912，纸drop.012411、瓶drop.031803，单ROI P95 1.021993ms。
+新64train实测固定均值/仿射修正，在保存11111输出CPU诊断均使6类drop<=.02，原166图control exact。
+均值诊断烟纸.399136/.368177、瓶.671714；只是固定float proposals条件下的CPU诊断，不冒充BPU或全链路。
+prepare_six_bias_fold仅改savedPTQ末层classifier.delta.bias六数，其他graph字节/weights/calibration exact；
+新O0编译及实际11111板验已正常结束，HBMe7edb04c0eed7f56763beab422e30440237a832730f8cd942ff0385efb1de67f。
+actual1Bpu，烟纸.399136/.368177、瓶.671714，全部6类drop<=.02，单ROI P95 1.0133805ms。
+实际input job逐ROI SHA相同，全部COCO与冻结均值诊断exact，logit平移最大误差3.052e-5；
+阶段decision已写：仅classifier quantization target met，完整pipeline/70%目标/生产选择仍未通过。
+目录compile_six_default_bias_corrected/six_default_bias_fold_postcompile，板端/tmp/fcos-six-roi-*原始HBM保留。
+量化后只复制20个直接共享bias的实际塔对照与原输出exact，无效，不称确认了HBDK bias根因。
+从1546个train缓存筛出1310原GT目标的1897匹配候选裁剪(烟897/纸547等)，总9751train=9265正+486已知非任务；
+新1897实际float/BPU GAP提取，旧7854train及11111val按SHA复用。配对1200步300.196秒，best_step0，所有新头拒绝，非新HBM。
+v14/v21各完成4轮，实际第5轮继续，尚未超过原best；v15/v18/v20原队列及18路中心O1保持，不编辑其固定源。
+当前选中六类框浮点仍.392444/.386469，70%未达。4留出标注SHA不变，最终test未评分、用户新图未收到。
+190脚本AST通过。README/目标配置/量化报告同步，validation/fcos_focus_20261108/progress_1943.json。
+导航/Qt/四路/BEV/YOLO/录包实查inactive/PID0；无运动/初值/start或生产切换，地图/标定/release/current未改，未提交推送。
+本次真实进展，不complete不blocked；不要将原/map写失败当神经网络失败，也不要重启仍live慢编译。
+
+2026-11-08 18:35更新（goal active，进展，取代仅待ROI诊断状态）：
+本轮六类ROI误差已真实分解，原浮点图无共享initializer，不能套用主检测共享存储修复。
+fit_output_bias新增calibration_file源及train成员/图像SHA/HBM/ONNX核对，原64train实际拟合25.931秒。
+11111既有BPU输出、166图原对照exact；均值修正烟纸.394731/.322107、仿射.392260/.304424，
+纸/石仍损6.3/8.9点，均不采用；新参数只在64train配对输出拟合，val只评估。
+在原PTQ加384维GAP输出，所有原节点/initializer/原输出字节不变；实际O0 HBM
+60bdaed0c15173a60cce0547b572f63d611d3e5d4698958179be355a0afc67f1，1Bpu。
+64原train裁剪六logit exact；总RMSE.789256、骨干引起的.786789、头自身.052085，相关分量不相加。
+证据six_feature_tap_measure；板端/map/conbine_navigation/fcos-six-tap-ragkLbgR/model.hbm。
+cache_six_quant_features实际重算latest data_v19的7368正+486已知非任务train裁剪浮点GAP，
+并实际J6M提取7854train+11111val GAP；原11111六logit全部exact，float validation原头COCO也exact。
+featuresSHA2444c1a099b805c2844d484c936bd985b8e66d8abde16243a2d187d507cd2105，角色边界/像素SHA/GT保留。
+输入stream，板端0tLHRnRp/features.npz下载SHA验证后仅删该临时副本，host完整保留。
+train_six_quant_aware_head先各域4次CUDA真梯度，再1200步配对306.279秒完成。
+原CNN冻结、原6线性+96残差均可训，同初始化同draw；float_only对照及50%BPU特征混合。
+混合900步浮点头/float GAP烟纸.374500/.396335，浮点头/BPU GAP .382098/.372729，
+纸对后者初值.305066升6.766点，但烟头略降、石.930693不满足原保留，所有候选未采用，best_step0。
+这是CUDA浮点头读取实际BPU特征，不是新完整HBM成绩，不导出被拒权重。未知非任务用uniform6目标非第7类。
+新增尾3骨干块23/24/25的16位对照，权重/原64calib不改，17尾算子+6池化/头算子请求16位，O0。
+初prep误猜>=20尾算子失败且错误启动了缺config作业；实际报告确认终态后留failed源码/log/controller，
+按真实每块3Conv核对，正确ptq_six_tail16_v2启动2375385，2375387等待真实HBM再11111ROI板验。
+初ptq_six_tail16目录无有效模型，不复用；v2不可因生成node info缺输入的辅助ERROR行而判失败，
+该行后实际已Start compile；要等同一真实PID及process.json/非空HBM，不重启。
+主检测unshared已完成64train校准/量化，O0编译日志100%但当前PID2331411仍live，2332101继续等最终产物；
+不能只凭100%或BC文件说HBM完成。原中心18 O1继续，v14/v21各2轮完成、当前第3轮；v15/v18/v20保持。
+量化报告/README/目标配置同步，最新validation/fcos_focus_20261108/progress_1835.json。
+现选六类框精修仍.392444/.386469，独立70%目标未达，最终test未评分，用户新图仍无。
+导航/Qt/四路/BEV/YOLO/两录制实查inactive/PID0，未发运动/初值/start/录包或生产模型切换。
+地图/标定/release/current未改，未提交推送，不complete不blocked；板端free块实读61648896B/available0，继续stream。
+
+2026-11-08 18:00更新（goal active，真实进展，替代共享问题仍无完整证据状态）：
+完整五尺度分类塔以原64train真实FPN特征量化，保留4级DW/PW和各尺度折叠BN。
+共享/复制40参数两ONNX的零+3train CUDA/ORT最大2.29e-5，两实际O0 HBM编译均完成310.95/309.82秒。
+共享原train00粗四级RMSE3.519/3.110/3.483/3.587，复制后.176/.254/.143/.298；
+另外2train及零输入也全部粗级降>=87%，P3保持。说明完整塔确有共享存储相关转换差异，
+孤立末层conv阴性不覆盖此机制；具体initializer/pass未细分，勿把该局部结果当完整COCO通过。
+证据classification_tower_probe/diagnosis.json，HBM共享63f4386c.../复制12de62dc...，raw已下载。
+第二组scp报/map满，真实终态后保留failed_upload源码/controller，复用两已完成编译、首组实际输出。
+核对本机完整43.8MB输入SHA，仅删本次板端两输入61303733B，stream逐张量SHA后第二组板验成功。
+目录bucJwnhE/fzZhIb3U输入已删但host完整保留；新成功板端tbqi56aB。/map available0/free块实读74022912B，
+不清理用户或旧实验目录；后续优先stream，板端实际上传仍需检查空间。
+完整FCOS复制88参数使用并prune660输出无关节点，3原train的15路ORT逐项exact，
+新ONNXb8e87d7fe228d2064b47bc6f86bee3bee1354263b844d9c313fce3ba3ccfc3a9。
+ptq_v4_1280_unshared原64calib硬链接、checkpoint不改；服务2331411真实O0量化中，先验证全模型精度。
+2332101通用板验等待该同一PID报告；validate_compiled_candidate仅新增可选--transform-report，
+原生产/训练4核心源码不改。等HBM后以计算等价报告stage原export并复用原166浮点/NV12，量化未验收。
+fcos_center_tensor私有18路绑定/无Torch解码新增；166实际raw权重与选中best等同，
+原TorchvsNumPy坐标差0/最大score差5.96e-8/全评估exact，22.495秒；反序+NHWC元数据模拟exact。
+全部166保存NV12重算输入SHA也与原中心缓存相同，证据center_board_decoder_probe。
+中心18真实O1仍约21%，2315418自动板验等待2099514真实编译，未重启/改原中心编译。
+v14/v21各首轮完成，烟纸.249069/.318168与.327147/.332795，未胜现选，现第2轮；v15/v18/v20队列保持。
+现选六类框头仍.392444/.386469，70%目标未达。最终test未评分，用户新图尚无。
+docs/reports/FCOS_CENTER_BPU_VALIDATION_20261108.md及量化报告/README/目标配置更新，
+最新validation/fcos_focus_20261108/progress_1800.json。导航/Qt/四路/BEV/YOLO/两录制保持关闭，
+无运动/初值/start/录包或生产选择变化；地图/标定/release/current未改，未提交推送，不complete不blocked。
+
+2026-11-08 17:35更新（用户询问进度，FCOS目标继续active）：
+v13已完成8轮2746.233秒，未超过原选择.4897907404；v14/新增v21均实际训练首轮，
+v15/v18/v20原队列保持。v21仅对已知匹配正目标加0.5六类CE，原三损失不改、未知背景梯度0；
+positive_competition_smoke四次CUDA对照22.681秒及完整训练器四步14.772秒通过，
+源码proof/1639图2456框manifest固定，不编辑被现有队列锁定的核心训练源。
+直接argmax与概率竞争两种解码166图实测损纸/人，均拒绝；生产fcos_decode未改。
+共享/复制bias/复制weight+bias三小模型零及非零真板验输出相同，未复现孤立共享bug，完整原因未定。
+six_head16实际编译/11111ROI板验均完成，HBM8e0ae643dea0922b18b75f4b702758b848b8079bfaab76c160902918974e6f37；
+烟/纸.391408/.306955、纸/石drop.078138/.069307、单ROI任务P95.792358ms，未采用。
+64原train校准真CUDA/BPU拟合固定输出均值修正完成，166同NV12板验原对照全部exact；
+修正烟/纸.323490/.231222、叶/石/人更差，未采用且不折入/重编译；不能用decode变快作精度通过。
+工具fit_output_bias/evaluate_fcos_output_bias和raw/calibration/results均保留；最终test未拟合/评分。
+选中六类框精修仍烟/纸.392444/.386469，70%目标未达；用户新照片尚无。
+训练后18路中心模型O1目前17%继续，不重启慢编译；无其HBM板验结论。
+最新validation/fcos_focus_20261108/progress_1735.json；README/目标配置/量化报告同步。
+导航/Qt/四路/BEV/YOLO/两录制实读inactive/PID0，无实车控制或生产模型切换；
+地图/标定/release/current未动，未提交推送。本条取代上轮在训/待板验描述，目标不complete不blocked。
+
+2026-11-08 16:55更新（FCOS目标active，取代下方新HBM仍待板验状态）：
+本轮是真实进展：完成两组新HBM的实际J6M全val、排除两项简单原因、追加作者GT及新队列，目标仍未达到。
+用户中途询问进度，已回答当前六类＋框精修固定val烟/纸39.244%/38.647%，70%目标未达；未收到用户新图。
+fresh30/v12均已正常结束，v12 8轮3008.373697s未超原选择.4897907404。
+v13 trainer2165378/父1688472实际在训（刚读第4/8轮）；v14/v15/v18/v20依次等待，不重启慢作业。
+1280pruned主模型O1完成18077.192050s，15912392B，SHA
+ dc63d04d032644af541468c1d9a3c97345108b219a77f37b4c194ab835675933，板端/map/conbine_navigation/fcos-six-sHlYe2et/model.hbm。
+166同NV12真板验完成，标准COCO与内部统计同：浮点烟/纸.336840/.348497 -> BPU.314467/.232370；
+瓶.695149->.343241/人.998236->.807044，叶/石均1。任务P95 8.0826805ms，decode104.377057ms，
+savedinfer+decode114.545980ms，不是capture/map。量化超标，NOT_ACCEPTED已写，不能选生产。
+六类residual O1完成3748.100385s，9580040B，SHA428ef3cb3f0760683cff80889e52d9b636ddc8597d84e29c235447b90a5e16df。
+实际1Bpu、2NV12->[1,6]F32，DNN3.15.8/HBRT4.11.11，/map/conbine_navigation/fcos-six-roi-5nRYxO0l。
+11111ROI真正上板，166固定浮点主/aux候选条件下：烟.383704->.391310，纸.385093->.304337，
+石1->.910891，瓶.682716->.686722，叶1/人.998363。argmax83.584%，prob差median.1084/P95.4323。
+单ROI P95.7751945ms；全部ROI逐帧累计P95 95.563279ms，非整链路验收。纸/石量化损失8.076/8.911点，未采用。
+据校准GAPcos.985359/HeadAdd.942063，保留权重/64train校准/O1，只池化和分类三Conv/Relu/Add申请16bit，
+ptq_six_head16/服务2111909目前实际43%，2111918等真实HBM再板验；位宽/收益尚待实际证明。
+1280两图真实raw15重新取出、解码与原全val对应帧完全同；五种输入假设不支持重复归一化。
+P3 cls cos.999417/.999338，而P4..P7分类均值偏正约1..5，原回归/中心没同样偏移；原因未确定。
+新路径22浮点共享初始化、PTQ11共享bias而旧优化无共享；只是假设线索，不能直接当原因。
+probe_shared_bias用真实FCOS末层权重/两量级合成校准/实际J6M零输入对照：共享及复制bias结果完全同，
+最大误差2.14e-4/4.77e-6，没复现该偏置机制，勿说已修复或已确认共享bias bug；不代表完整分类塔已排除问题。
+证据v4_1280_input_diagnosis、shared_bias_probe；两小HBM和输出保留，toy不作精度数据。
+已选GIoUep5完整18路ONNX df08d3bf25d8efb7cb6a16ec87d907e0818cf721d3ce387393cf501df680d7db，
+三train CUDA/ORT+batch2<=.000209，原15CUDA exact，24线性Resize改写exact/1nearest保留；非旧两帧记忆权重。
+ptq_trained_center1280真量化完成，初次HBDK因无输出依赖Shape无HBM；已只prune无关分支并保留所有依赖/校准/权重字节，
+compile_trained_center1280_pruned正式O1实际12%，父2099514/runner2197169；无该18路HBM板验结果。
+ROI stride4缓存4278train+11111val 383.419288s全高层/GAP差0；paired1200步162.495413s完成。
+高层四次COCO与原300/600/900/1200完全同；local300 .401132/.384796、900 .408673/.372178，损纸均排除。
+原高层SmoothL1 ep300保留.392444/.386469；新低层头没有采用/量化。
+追加原Eyad包C/ch/cigbutt156capture/250variant，原图+去黑边双向D4对2077身份筛查，49进复核，943.880956s。
+仅作者train，源heldout只ZIP名字角色；全现有/预留图仅做身份描述，不看最终test图/GT/预测。
+已实际查看4整图页+4原作者框native裁剪页，拒15棕卷不清、24..43非地面/产品/插图、44多目标失焦、46/47带水印素材；
+保留0..23除15，加45/48，共25地面图28原作者框。Codex筛查非独立人工GT；JPEG/坐标和原训练GT前缀不改。
+data_v19_eyad_extra=1639图2456框，manifestSHAa1fe4dc60a6614ba2bf9b76d36e2c1fb1ea77ef99f74ffbc75f381774cbe75e3。
+verify_eyad_extra_training实际8张新C图4CUDA1280更新14.178042s、613有限梯度、未知背景0。
+专用行筛适配器保留原v17验证器SHA；v20服务2204775等待v18后训train_v20_eyadextra1280(8/1600/1280/.00002)，
+当前eyad_extra_training_queue实际waiting_for_prerequisite；v13/v14/v15/v18数据源和源码校验不受影响。
+compare_focus_images加--include-six-box，五套可选，原四套和新300框头两val图十次真实CUDA数值全部exact。
+证据user_image_compare_box_probe/equivalence.json；用户新图仍先独立测试、training_eligible=false，不自动训练。
+README/目标配置及docs/reports/FCOS_QUANTIZATION_DIAGNOSIS_20261108.md、六类报告已同步。
+最新validation/fcos_focus_20261108/progress_1655.json，165Python AST过。四留出JSON SHA保持，finish_focus/finish服务继续不可运行。
+导航/Qt/四路/BEV/YOLO/两录制实查inactive/PID0，无运动/初值/start/新录包/生产切换；地图/标定/release/current不改，未提交推送。
+独立本车人工标签/米制GT仍缺；现有主训练和编译确实运行，仍可进展，不complete、不blocked。
+
+2026-11-08 15:53更新（FCOS目标active，取代下方fresh30仍在训/纯线性头状态）：
+用户最新要求仅六类互斥，已完成六类非线性残差头与小目标框精修的实际CUDA对照。
+类序烟/纸/叶/石/瓶/人，每候选唯一类别，人始终is_trash=false；未收到用户新照片。
+收到图片先独立测试，training_eligible=false；最终test未预览/评分/训练，禁止finish_focus及finish服务。
+fresh30完成30轮14768.061758秒，选择分.418498低于v4 .489791，未采用；
+v12实际trainer2016153/父1680310在训，v13/v14/v15/v18顺序等待，不重启慢作业。
+清理v17新增源四步1280 CUDA/8新图/21.251944s已过，613有限梯度、未知背景0；
+新增continue_eyad_resolution_training.py/服务1972158等待v15后训v18(8/1600/1280/.00002)，不使用撤销v16。
+six_validation_cache166图11111ROI、114.922330s，原六类预测完全同。train_six_residual
+1200步103.695377s完成，7284正裁剪+486已知非任务裁剪，双分支同初始同抽样；六输出不增类。
+按较弱重点类选uniform_outlier600，烟/纸.383704/.385093；1200为.379136/.406409；
+均未胜所有既有联合方案。三类/六类专家概率组合碎石.779415/.760396，均排除。
+ptq_six_residual模型SHA72b107340f0a826b7fa1ddad5b5b9b74ccf1b2970579c89ca9df4c1194b4a19c，
+ONNX7bddc439787c89652d4128e03be7e70ec1732d04a6e3130785dc2f19a55fb948。
+全部11111向量折标准化CUDA误差5.73e-6，六类+一已知非任务对象完整CUDA/ONNX最大8.59e-6；
+64train校准，实际量化/export/convert成功，O1服务1964248仍编译69%，无HBM结论。
+1280pruned O1服务1704534/worker1704543仍实际90%，无HBM结论；两者不重启。
+新六类板验服务1971486等待真实HBM后检查1Bpu/2NV12/6logit、私有J6M推理和COCO。
+已备836258304字节11111ROI流SHA0f217a432874de1257b659e1d791d182b5b7d4223d9cf0997ebbb17398cf67de，
+全ROI与浮点预处理逐像素同。此为固定浮点主/中心候选上的ROI段量化，不是整链路验收。
+实际166图原始15主+3辅助输出审计157.096571s完成；默认输入/预测与原参考全部完全同。
+烟头93个：全回归几何oracle70、scoregate66、默认NMS62、当前并集65、离线.8/300并集69；
+纸当前14/16。是IoU.5几何覆盖非AP/召回，原生产解码没改；只分类65准确候选达不到AP70。
+train_six_box_giou已完成4278训练裁剪/1200步166.902869s，冻结六类分类，
+空间MLP64+显式原候选几何，零初始残差，HEAL GIoU/SmoothL1配对。原空间头坐标本来正确，没据此归咎编码。
+首轮对照浮点0坐标还原导致排序误配失败，已零修正直接保留原框；保留失败源码/日志，
+复用完整空间缓存前核对sha/源图/logit，五个train CUDA空间特征重算同，零对照分数差1.32e-7。
+v2服务2038950现inactive/PID0/exit0；选SmoothL1 step300烟/纸.392444/.386469，
+烟任意类几何65->68/正确类62->65，14个短边<4模型像素烟0->2；纸14/13不变。
+1200烟.402688但纸.384529低于原对照，排除。新框头无HBM/实车结论，不切生产模型。
+原图对比入口加--include-six-residual，四套/两val图八次实际推理已核对，旧三套exact，
+残差框/类同、分数差4.61e-8；新图尚无。报告/README/目标配置已更新，最新validation/fcos_focus_20261108/progress_1553.json，156语法通过。
+导航/Qt/四路/BEV/YOLO/两录制实查inactive/PID0，无运动/初值/start/录包或生产模型切换；
+地图/标定/release/current未动，未提交推送。本车独立标签/米制GT仍缺；继续数据、候选和BPU验证，目标不complete不blocked。
+
+2026-11-08 14:41更新（FCOS goal active，取代下方小头仍在训状态）：
+用户将提供测试原图，尚未收到；随后明确只做六类、要求互斥分类。已据此实际完成六类ROI分类头，
+不自动把用户待测图加入训练。六类为烟/纸/叶/石/瓶/人，class5始终is_trash=false。
+主fresh30仍1709633/父1680308，第23轮；v12/v13/v14/v15队列不动。1280pruned O1真实51%，
+1704534/1704543继续CPU编译，无HBM；1704640等待真实板验，不重启慢作业。
+center_aux_giou完成12轮1324.638410秒，最佳ep5并集.346980/.349688；＋材质原复核
+标准COCO.375177/.420909。同ep5配对GT格点烟框IoU.5覆盖41->63、实际41->58，
+纸小目标实际7->9；oracle不作检测结果。图fcos_center_giou_geometry_20261108已生成并查看。
+双尺度GIoU完成12轮1211.485135秒，最佳ep9并集.337798/.348651，未胜出，两个服务均inactive/PID0。
+新Eyad Kagglev1包150582289字节SHAdb54a5d5cb8f4cecd90d392bcf9127b9bbd8ea572530977bee0a029bcf4871e9。
+只解train/原说明（1628train含吸烟/插图/地面，混YOLO框/多边形），选IMG地面capture一彩色变体，
+排除源valid/test同编号，与2009引用身份筛选后79图83框；已查看5页整图6页原框裁剪。
+37/42/64/70/76类别不清整图排除，先得74/74/data_v16。额外发现黑边，补去黑边D4：
+43图159弱单指纹候选，无双指纹同时<=12；仅无标签ORB对应/单应复核，6图(4/33/35/54/60/61)
+仍未能排除相似性，整图排除。没看最终test图或识别评分；不把弱指纹相似称已证实同图。
+data_v16_eyad_ground/REVOCATION.json及six_class_refiner/NOT_ACCEPTED.json已撤销候选，原文件/权重保留。
+不可再拿v16训练或作为采用模型；拟合器/源检查脚本显式识别撤销记录，不改原manifestSHA。
+最终data_v17_eyad_identity=1614图2428框，新增68图68作者烟框；manifest SHA
+38c5452ef37bbff76af3e5fe0977536d2d4d80292f8ad7270ee77f22e9fb0ef5，四留出JSON/旧GT前缀同。
+该源只train，作者原JPEG/坐标不改。之前eyad_training_smoke四步613有限梯度/未知背景0针对v16，
+不是v17的独立smoke，不排基于v16的主训练。v17现只用于六类分类试验，主队列仍到v15。
+fit_six_class_refiner首版v16完成425.005秒，已标未采用；其冻结V4骨干特征可按精确源图/框/类
+过滤保留对象复用，不得复用其拟合权重。six_objectness在v17从零拟合新分类/存在头，
+3正+3负各3真实上下文CUDA重算与缓存差全0。162已知作者非六类物体且context1.8不交GT仅训练存在概率，
+绝不把原other里的叶/石/瓶/人整类作为负例。六分类输出纯6路，额外存在标量不是新类。
+完整166val标准COCO：纯六类烟/纸.372092/.381739，叶1/石1/瓶.701266/人.998363；
+乘存在概率.388645/.326610，瓶.661723，损纸未采用。两组其他4类容差过，目标未达。
+6way8861实际有效预测概率和1/唯一argmax/人非垃圾全过。内部快捷瓶指标与COCO有差，报告用COCO。
+clean_six_class_export提取纯六路权重SHA32a65833142ce83d06b6c6a6a5dabd59a4a1c69210697c66cd902b055509a7ee；
+ONNX SHAa0896277c6ec91a7c784d837092a0b98eba4e4b19db74d040319e16bf54b7c07，输入[1,3,224,224]输出[1,6]。
+六类各一真实训练ROI CUDA/ONNX最大差1.15e-5以内，提取分支差0；没有新六类复核HBM/板验。
+compare_focus_images.py --images ... --include-six-class --output ... 支持EXIF、三配方JPG/JSON，
+输入结果training_eligiblefalse，用户尚无新图。两val图×3配方真实框/类/分数与参考完全同。
+源检查增撤销处理仅CLI main，unique_objects等推理函数未改，不影响已测输出。
+docs/reports/FCOS_SIX_CLASS_REFINER_20261108.md含源、结果、命令；目标配置/README及原小头报告已更新。
+最新validation/fcos_focus_20261108/progress_1441.json，143Python语法通过，最终tests仅SHA不评分。
+finish_focus/finish.service不可启。当前只有主训练/编译及等待器运行；导航/Qt/相机/录包继续关闭，
+无目标/速度/初值/start/录包/生产模型切换，无地图/标定/release/current改动，未提交推送。
+本车独立标签/米制GT仍缺，先继续分类混淆优化与编译，目标不complete也不blocked。
+
+2026-11-08 13:55更新（FCOS goal active，取代下方旧第8轮/编译22%进度）：
+用户询问目前进度，实读fresh30主1709633仍训练第18轮，父1680308，前17轮完成；
+v12/v13/v14/v15等待队列不改。1280实际pruned O1编译40%，1704534/1704543，
+导出/convert已成功，无HBM；1704640等待板验，不重启慢编译。
+新空间ROI回归3048区域/9144真实CUDA裁剪462.649秒完成；同训练GAP烟/纸.358739/.392842、
+空间分类.340876/.407159、框回归.301016/.275972，三者COCO复核，拒绝且不编HBM。
+极小目标诊断：93烟中14个模型短边<4px，原1280候选IoU.5覆盖0/14；
+图docs/reports/assets/fcos_small_target_coverage_20261108.png实际生成及查看。
+native_center_aux.py SHA9e28c15af030b0d3f84fd90cb4cf485e8829548e3e988d3f01d5a14d28998c9a，
+10570参数stride4中心/偏移/宽高头，原FCOS全冻，15原输出相同；200步两训练帧记忆probe，
+完整18输出ONNX对真实CUDA最大差.0001812，解码训练框IoU约.9974-.9997，仅接口检查。
+center_aux_feature_cache完成1546train+166val，941.188秒；trainFP16/valFP32，
+166实际输入/原框逐项相同。train_center_aux首12轮1091.786602秒完成，服务inactive/PID0，
+最终union烟/纸.320922/.346013，未胜出，best.pt仍epoch0原FCOS，不能当新权重部署。
+第7轮GT格点oracle框93烟仅38个IoU.5，actual候选39；14个<4px两者均0，仅诊断。
+新center_aux_geometry调用实际HEAL GIoULoss，四CUDA更新/18有限梯度通过，
+相对与像素坐标GIoU最大差3.58e-7。配对同初始化新12轮GIou训练MainPID1760908，
+13:55第5轮，输出train_center_aux_giou/log center_aux_giou_training.log；未到完整结论。
+在该作业启动后给train_center_aux新增可选--cache-small，旧已加载作业及其source快照不变。
+640train-only1546特征缓存完成389.544秒，val0/proof null；与1280原图SHA/监督相同，
+原坐标框最大差9.59e-5px，三图实际输入SHA/NV12同。center_aux_multiscale.py准备交替batch，
+probe_center_multiscale实际四更新1280/640/1280/640通过、各18有限梯度、初始化逐项同；
+双尺度未完整训练/未排新长作业。不能声称辅助头上板或原始BEV特征融合已实现。
+133个tools/fcos_selftest Python语法通过；四留出JSON仅核验SHA、最终test封存不评分。
+finish_focus.py/finish.service不可运行。最新证据validation/fcos_focus_20261108/progress_1355.json，
+docs/reports/FCOS_SMALL_CENTER_AUX_20261108.md及目标配置/README已更新。
+导航/Qt/相机/录包保持关闭，无实车命令，未改生产选择/地图/标定/release/current或提交推送。
+独立本车物料确认/标签及米制GT仍缺，目标未完成；已有公开数据和编译继续推进，不标blocked。
+
+2026-11-08 12:30更新（FCOS goal active，取代下方旧复核20轮在训状态）：
+refiner20已完成20轮/1303.722493秒，best在ep1，烟/纸.239202/.375022；五快照COCO均复核，
+无明显收益。fresh30实际在第8轮，主1709633、服务父1680308；后续v12/v13/v14顺序不变。
+1280 pruned实际O1编译1704534/1704543继续，导出/convert已过，约22%，无新HBM；
+等待板验1704640保持，不重启慢编译。SDK/旧失败证据不改，最终test封存，finish服务不可启。
+新实际完整BPU双模型：cascade_v1_bpu_full_v2=166图4353ROI，主输入/原框与原板验逐项同，
+两网络各1Bpu，烟/纸AP50 .203305/.400659；全ROI任务和P95 59.484ms。
+cap8另配方为.184735/.370837、任务和10.665ms。真实保存四路32组128图、JPEG94、
+两模型同驻留控制组11.219组/s，cap8组7.273组/s/组P95 147.103ms/单图BPU10.806ms；
+128编码输入/主输出相同，不含采集/TF/map，无实景识别精度验收。所有COCO/模型SHA在对应目录。
+浮点全链路烟/纸.221781/.450684 -> 全BPU .203305/.400659；纸量化损失.050025，
+主路径.026812+ROI条件.023213，瓶仍损失.041137，不能拿旧条件ROI量化改善替代完整验收。
+生产fcos_image.prepare_rgb可选尺寸、bev_fcos_worker取真实binding尺寸，默认896保持；
+166旧输入字节/比例全同，332个1280/1536输入与已有CUDA参考同；旧896原协议32组
+128图真实板端框/类别/分数完全同，10.558组/s。默认仍COCO80，未激活高分辨率或级联。
+roi_center_pooling首次实际特征提完后缺refiner_logits字段失败；复用缓存有输入/模型/源
+SHA、GAP对照及3次真实CUDA抽检，v2四窗口已完/均COCO，缩窗损纸，未采用。
+新增107个已审训练误报区域（202候选/13页放大图，76原图，95模糊排除）仅other分类区域，
+refiner_background_on1280烟/纸.360888/.410746，未胜出；原GT/留出SHA不变。
+新Hasegawa原作者照片未提供框；32原图对1986身份D4/SHA均过，整次步行统一train-only。
+Codex看32整图+50原图局部，排除9模糊整图及1石块候选，新增23图35个明确Codex训练框。
+data_v15_hasegawa_manual=1546图2360框，SHA74202d71d84a01a5f75a6cb69e891a17b60df3074ee83236b61acd99c790712b，
+原JPEG不改，PNG解码RGB逐项同，旧GT严格前缀/四留出不变；非作者标注或独立人工实车GT。
+首次准备Python3.8 removeprefix失败在写新图/框前，已保留failed_py38并改兼容后完成。
+8张新图1280四次实际CUDA更新通过，613有限梯度，未知背景类梯度全0；主训练器源码未改。
+autolabor-fcos-hasegawa-train服务1727154等待v14，v15=8轮1600/LR2e-5，继承v14best。
+新35框的冻结头试验烟/纸.360615/.412084，未胜出；现有最佳不替换。
+关键诊断roi_alignment_diagnosis：93烟GT裁剪分对84，但同类候选IoU.3覆盖73、.5仅62，
+纸16分对13/候选.5覆盖13。后续优先候选召回与空间框回归，不再盲做相同GAP线性头变体。
+docs/reports/FCOS_BPU_CASCADE_20261108.md及FCOS_DATA_AND_LOCALIZATION_20261108.md记录命令/证据。
+导航/Qt/相机/录包关闭，无运动命令，地图/标定/release/current不改，未提交推送。
+本车独立标签及米制GT仍缺，公开数据与编译继续推进，目标未完成且未blocked。
+
+2026-11-08 11:14更新（FCOS goal active，取代下方v10仍在训状态）：
+v10实际正常完成12轮/4075.315990秒，best仍原v4 .4897907403644，未胜出。
+refiner20已真实开训，父1680305/trainer1704830；前2轮已完成，DataLoader子1705399/1705400
+不是额外GPU优化器。数据仍2779原对象，两个head-only warmup后开放骨干LR1e-6。
+后续fresh30/v12/v13/v14等待顺序不变；没有重排当前任务或把新127材质区域混入旧20轮。
+1280 pruned模型11:09成功HBIR导出、11:10成功convert、已进入实际O1编译（1704534）。
+可选node-info提示quant_info.json未复制，空诊断不当作通过；原quant_info仍在skipopt/build，
+主编译继续，以真实HBM元数据/同NV12板验判断。新pruned续接等待1704640（以实际service为准）。
+不要用仍在更新的refiner best.pt做长评估后再取文件SHA；先复制不可变快照，或用已保存epoch权重。
+111个工具Python语法检查通过，prune_graph已真实通过官方导出与转换。原测试继续封存，
+当前导航/Qt/相机/录包关闭，无运动命令、生产模型选择、提交或推送。目标仍未达到，继续优化。
+
+2026-11-08 11:10更新（FCOS goal active，取代下方1280 skipopt仍在编译状态）：
+ptq_v4_1280_skipopt实际1551.9507秒后runner返回0，但HBDK export报Operator Shape should
+be optimized，无HBM；旧controller在读取实际文件时识别失败，不能把return0称编完。
+64train校准/量化已完成并保存，日志/退出码/failure_note原样保留。依15输出闭包分析，
+70Shape全都无输出依赖。新compile_v4_1280_pruned删除968无关节点，保留1199节点、
+权重和I/O序列化逐字节相同，PTQ SHA bb4ca5b81ff5dee75c59cdbba0e004825f97bb227f10e3367093bd25e4141e24。
+复用已完成PTQ直接调用官方HBMBuilder，不再量化；11:09:39实测Successfully export model，
+正在插入NV12预处理/转换与后续编译，runner1704534。DEBUG保留真实中间BC供后续复用。
+新autolabor-fcos-resolution1280-pruned-validation等待，路径v4_1280_pruned_postcompile；
+离线验收器新增产物检查，进程0但缺HBM直接记录失败，不再把缺文件送Rust读取。
+主v10已实际第12轮（trainer1688593），refiner20随后；其他等待队列、生产模型/导航/相机不变。
+新材质区域独立检查报告material_region_finalization.json通过：原2779记录前缀、
+FCOStrain/4heldout JSON、127接受图及144全部作者原图SHA保持，109Python文件语法通过。
+本条后新增prune/compile两个工具的语法及实际导出另以运行证据为准。未提交推送或实车动作。
+
+2026-11-08 10:59更新（FCOS goal active，本条取代下方本轮新增数据待审核状态）：
+主v10 trainer1688593实际第11/12轮、best仍v4 .4897907404；refiner20/fresh30/v12/v13/v14等待。
+1280 skipopt实际10:59完成校准/量化，保存fcos_selftest6_ptq_model.onnx，正在后续编译；
+1697728 runner/1697731 emulatedworker、1698052等待板验仍活跃。未生成/验收新1280 HBM。
+源RealWaste作者Git commit156e8e9154eeb163df30fcfd767f55b19633bb06，实际4752图/9材质。
+先冻结类别+连续20号角色（train/val/test）；只取144train-role图（64Paper+5类各16）。
+图像/源Git blob全部校验，524x524；原始是整图材质标签，不是检测框。作者CC BY-NC-SA4.0
+与UCI页面CC BY4.0均原样记录，实际下载源为固定作者Git；归属及原始页面/README保存。
+UCI整包无Range且慢，下载到45088768字节后正常停止本任务下载并保留.part，未声称整包CRC/SHA。
+新照片SHA+D4与1986参考无重复；实际查看9页全图，接受51纸/76其他，17袋状/混合/模糊区域排除。
+realwaste_region_review/task_review.json逐图SHA/理由，Codex视觉审核不是独立人工实车GT。
+新refiner_regions_realwaste=2906训练区域：原2779对象严格前缀，127显式whole_image_classification/
+gt_object_box=false；内部烟746/纸696/other1464。原FCOStrain/4heldout JSON字节不变。
+manifestSHA ed15e3208909045d120662a1c6aaba9dfdfd7a2ab23e60ce959e54cebf5e013e。
+复用原2779已校验冻结v4骨干特征、仅提取新127三上下文；CPU小线性头拟合并折回Conv。
+实际1280/166val COCO烟.358224/纸.420159，原1280+head为.357382/.418543；仅微升，
+P85/R75均未过，其他4原预测逐项相同。refiner_realwaste_on1280/coco.json，104.735秒实际作业。
+当前排队20轮仍旧2779对象；主检测器新区域没有伪造GT，data_v10..v14不变。
+同轮CigWasteNet归档已核对与旧cigaux完全同SHA/同commit，非新增数据；不重新加入。
+导航/Qt/相机/录包关闭，无实车命令或生产模型切换，目标未完成也未blocked；未提交推送。
+
+2026-11-08 10:38更新（FCOS goal active，取代下方当前训练/待编译/待审核状态）：
+v9已正常完成12轮4168.8237秒，best仍初始化v4；v10真实在训，主等待器1645843，
+约第6轮，梯度/损失有限。后续依次refiner20(1680305)、fresh30(1680308)、v12(1680310)、
+v13(1688472)、v14高分辨率；原真实优化器不中断，等待器只等自身前序正常完成。
+TACO新自然场景128张全到，SHA/D4对1873参考无重复，8页全图实际查看；113接受/15排除。
+data_v13_natural_negatives=1523图2325框，SHA529509951e101aa65af4df1cf8387c64e4d5819efc8dd59f4dc22263406decca，
+原GT及四留出JSON字节不变；只监督0/1/4缺席，实际CUDA未知2/3/5梯度为零。
+固定v4三尺度整图166val已全完成：896烟/纸.186177/.373012，1280 .336840/.348497，
+1536 .364485/.308622。896所有预测与原full参考完全相同。可选decode(input_size)默认896，
+actual HEAL18cases/实际4CUDA图12设置及全166控制通过；未选择生产新分辨率。
+同v4骨干复核，1280 .357382/.418543，1536 .390539/.418237；均有COCO和原图/张量SHA。
+单独v3native＋v4复核.47350/.33343，不拼接跨配方单项成绩，最终test未评分/预览。
+ROI HBM已实际3448.017秒编完，9534984字节SHA4623926f2ae17076db2d8ae9f786d0dbc4d78edb790a4f50dc17276bc4d3b355。
+1Bpu/2NV12/1F32[1,3]，实际5404ROI/166val完成，refiner_postcompile_v2/controller.json。
+首次板端缺numpy在推理前退出，补同既有vendor后完成，私有/map/conbine_navigation/fcos-refiner-ckKfH4pR。
+单ROI P95 .7564225ms、逐图任务和P95 68.0842ms；float .238460/.375346->BPU .224332/.410265，
+其他4类仍float FCOS原预测，逐项不变；argmax一致80.64%，量化概率差异仍明显。
+新预算20组都COCO：gate.05 cap8烟/纸.21121/.38051、选中实际任务和P95 5.808ms；
+cap16 .21833/.40513/11.526ms。这是已测任务时间的选中和，不是完整帧/全BPU级联/实车验收。
+新prepare_resolution_ptq.py从v4重导1280，64train原始全图（六类各8＋16已审负图），
+normalized ONNX SHA b35a8d311bb4aa7c04cc0c73989b3b877a9dfb03fd4a01196c9d2e0f3d985f39。
+3真实train CUDA/ONNX最大差<=.000209，24Resize改写差0，实际batch2差.00002980。
+第一次准备因中间符号尺寸拒绝后保留，改成ORT实际观察几何再核对；未凭空填中间shape。
+ptq_v4_1280_v2默认HMCT optimizer120.9395秒/134，corrupted size vs. prev_size，无HBM。
+ptq_v4_1280_skipopt已另起，仅skip_optimizer，同图/校准，保留真实量化/HBDK O1，
+实际runner1697728；新autolabor-fcos-resolution1280-skipopt-validation等待并将读真实元数据、
+流式做166val完整浮点/BPU比较；旧失败controller不重启。SDK不改，故障是主机模拟段。
+离线stage/evaluate/worker新增从真实绑定记录input_size，默认896兼容；九真实图/尺度NV12
+展开与新训练张量/XY比例完全相同。原FcosBinding和生产相机预处理不改。
+新train_resolution.py隔离1280训练，896下48次8来源有/无增强的图/框/掩码/RNG完全相同，
+1280四次真实CUDA反传通过、峰值8.888GB。v14排v13后，12轮1600/B2/LR.00005/data_v13，
+从固定v4权重启动，非单变量消融；其他四类下降>.03不升级best。queue状态在resolution_training_queue.json。
+新CigWasteNet作者仓库commit7e633c9b8a1d174b1606518524c37e88945a8220，实际树4005文件，
+1508train/392valid/100test各含图/标注；data.yaml为cig_butt/non_cig_butt，MIT声明随包。
+只准备train隔离；下载/标签/像素/跨集去重未验收前training_eligible=false，不能称已加入训练。
+Git按blob慢取的局部checkout已停止并保留，改固定codeload归档后只解train；原树与LICENSE保存。
+随后核对旧runtime/fcos_focus_20261108/cigwastenet_download.json，确认新归档SHA94f6ea31...
+与早期cigaux来源完全相同，并非新独立数据；1508train均512x512、每图1框、全class0无class1。
+24实际train图已看，背景重复、剪贴状外观；不重新混入real-only队列，也不声称新增1508训练图。
+existing_source_identity.json记录复核和原清单SHA；新下载隔离保留，所有现有训练数据不改。
+导航/Qt/相机/录包保持关闭，无实车命令，地图/标定/release/current不改、未提交推送。
+详见docs/reports/FCOS_RESOLUTION_20261108.md及ROI报告；独立本车/米制GT仍缺，继续可做公开数据工作。
+
+2026-11-08 09:42更新（FCOS goal active，取代下方bias仍运行/复核未完成状态）：
+原v1 bias8_isolated实际4191.2819秒返回1；37次层调用完成，第38次index37子进程-6，
+free(): invalid next size (normal)，block12/project Conv147节点前缀，子进程18.83秒退出。
+无HBM，1662357/1662359不再是活跃编译；bias8_isolated_postcompile也failed。
+原失败临时prefix/当时已校正qmodel未保留，不能声称能从第38层精确续跑。
+process/isolated/logs0037/failure_note.json保留，不再盲目重跑同作业；根因未定，非J6M实测故障。
+归一化O1六类4.82ms及受控四视图10.98Hz实际结果保持，生产仍COCO80且未选择六类候选。
+新增复核结果均标准COCO固定166val：v4full .186177/.373012（烟/纸）基线，
+首版官方冻结骨干head .223992/.336652；新增387混淆物后 .23444/.34812；
+换为v4已训练骨干后 .23846/.37535（两个重点略升），其他4类原结果逐项相同。
+refiner_linear_full、refiner_linear_confusers、refiner_linear_v4_backbone保存实际源/预测/COCO。
+v3native+首版官方head为 .49211/.26557，原v3native .473153/.149054；
+refiner_linear_v3_tiles=92.7996秒。P85/R75仍未过，不能把native烟与full纸单项拼成同一成绩。
+内部复核3类为cig/paper/other，other不是导航第7类，也不是导航class2的leaf。
+refiner_objects共2392物体=746烟/645纸/1001其他；后从既有TACOtrain作者60类+Road原VOC
+加入387非重点框（48类，每类别16/父图3cap），排除已重复对象、Unlabeled litter及与烟纸框相交。
+refiner_objects_confusers共2779=746烟/645纸/1388其他。48类最大框样图已实际查看，
+仅抽查不等于387全人工真值确认；原图/固定留出/标签不改。初版CPU线性头只训train特征，
+学习特征来自GPU，最终头折回Conv，非导航CPU学习推理。source+manifest完整保存。
+新train_refiner.py：20轮/1500样本/B16，头1e-4/骨干1e-6，前2轮头warmup，BN统计冻结、
+DropConnect关闭、TF32关闭；原生context1.3..1.8、中心抖动、旋转/翻转、整数YUV颜色增强。
+新smoke_v2实际4步：同一批更新前后loss .40390->.40129/.22849->.22703（头），
+.27127->.15084/.22270->.11830（骨干）；只是实际数值检查，非精度结论。原两步日志保留。
+排队为v9->v10->refiner20->fresh30->v12。只替换无子进程等待器，未中断真实v9；
+queue_change_refiner_0918.json记录前后。当前service1638415/v9真实trainer1675000，
+其DataLoader子进程不是额外优化器；v10等待1645843，refiner等待1680305，
+fresh等待1680308，local-review等待1680310；旧1666061/1674093已正常停等待器。
+fresh30的数据/参数仍原data_v10、30/1600/.0002；v12仍1410图2325框、8/1200/.00005。
+新增ptq_refiner_v4真实运行：normalized224 ONNX SHA f4b5542f3364c9863d80baad616fe1edaf240ffae91d78118c17084112cb2299，
+源是refiner_linear_v4_backbone/fitted.pt，非v1整图权重。48train ROI（每类16/父图2/组4），
+3实际ROI CUDA/ONNX最大差3.22e-6；校准/量化完成，正在nash-m O1/jobs1编译，尚无HBM。
+runner1680153、unified session27752、timeout28800，日志ptq_refiner_compile.log。
+可选node-info缺临时输入诊断报错后主编译仍继续，不宣称该诊断通过；以真实process/HBM为准。
+新refiner_bpu_validation已准备166val/5404真实float-v4候选的NV12，406726656字节，SHA
+8e319f0858c3ba3a238d86e3664821e65d1441da89293d77e0711532696d8f46；逐ROI身份/原浮点概率。
+refiner_postcompile/controller.json等待（session9543），完成后新私有fcos-refiner-*目录，
+通用TensorEngine真实2NV12/1logit输出，流式上板不存400MB；严验权重/输入/源码/库/COCO身份。
+验证仅隔离复核量化：FCOS框及其他4类仍floatv4，不是全BPU级联或采集到地图验收。
+原native_tensor.py/底盘导航接口不改，无新运行门。docs/reports/FCOS_ROI_REFINER_20261108.md完整命令/结果。
+另已找到本机完整TACO1500图原作者元数据；existing train批次604个无已标重点/塑料瓶/Unlabeled
+的自然反例场景，固定选128（每批16）。所有4评估批次与train不交，未取新holdout训练图。
+原始annotation ID309/4040重复，按原作者内容多重集合核对（不是dict覆盖）；原包装images/前缀、
+clamp/唯一ID差异记录，首次预检失败日志保留。全原元数据SHA812c2e3f...，镜像固定bfac5b10...，
+只用原作者ID，镜像类别ID重排不能用。下载116/128初次成功，TLS失败12正在3线程重试（session67954），
+taco_natural_negative_review仍training_eligible=false，未经D4去重/视觉审核不得混入现有训练。
+其source_comparison.json记录来源文件SHA；原作者地址403后镜像取图，非成功原站下载声称。
+本车独立图像/米制GT仍缺；最终test不预览/模型评分，仅身份哈希；目标不标complete/blocked。
+导航/Qt/相机/录包保持关闭，无目标/速度/初值/清扫，未改标定/地图/release/current，未提交推送。
+
+2026-11-08 08:56更新（FCOS goal仍active，取代下方O1待编译/v8在训状态）：
+归一化O1已实际8195.5489秒退出0，HBM13779048字节，SHA
+c417ac0a5b4d38307610b6bdb65a15c81f6d796303e7528eedb86cd95b8b52c7。
+实际nash-m/1Bpu/2U8 NV12/15F32，私有板端fcos-six-KEo8QPEI；仍是v1原权重。
+166val任务P95 4.82002225ms，全部解码框/类别/分数/顺序与normO0严格相同；
+不是中间张量逐位证明。烟/纸/瓶量化损失仍.021305/.022665/.041137，不采用为生产模型。
+six_normalized_o1_validation/o0_decoded_comparison.json记录实际166输出比较。
+新同版本OpenCV4.10/NumPy1.26.4/Python3.11.2/4线程保存四视图配对：O0 8.22113Hz、
+调用P95 129.7884ms；O1 10.98329Hz/P95 97.5906ms。32组128JPEG身份及结果全同，
+o1_pipeline_benchmark/comparison.json，含JPEG编码/SSH、无采集/TF/map，非实车端到端。
+旧7.93Hz记录保留，采用新控制组评判O1收益。生产仍COCO80，release/current不改。
+v8已正常完成12轮4212.1269秒，best仍初始化/v4 .4897907404；末轮烟.14897/纸.07510/
+瓶.65553。v9服务1638415已实际由v4epoch8启动，数据仍v8，中心监督.5；无TF/test变更。
+v10 hard-crop服务1645843继续等待v9；v11 fresh服务1666061等待v10，官方COCO初始化
+重新30轮/1600/.0002，实际CUDA四批正反向fresh_training_smoke.json通过。
+v12 local-review服务1674093等待v11，8轮/1200/.00005，继承当时胜出结构/裁剪/中心监督。
+新data_v12_local_review=1410图2325框，SHA f2a428c53bd0e0c9f50ea8a664ce02c27aed2da037ad5addc4829590625b3f59。
+只读本机yolo11/all6旧材料纸数据，四真实source train族，SHA+D4去重并尊重旧split族。
+116图124框8页审查，拟接受图再看完整画面；最终13纸/8明确烟图，95排除。原材料类别2
+显式转任务0/1，不改框或原标签；模糊/容器/重复框不当负例。Codex视觉审核非独立人工GT。
+local_material_review_v10/audit.json+task_review.json；所有116源像素/标签SHA保持，
+四评估JSON字节不变、新GT框精确继承、原数据为严格前缀，local_dataset_finalization.json。
+新类别两批实际FCOS增强/匹配/损失/CUDA反传通过，local_training_smoke.json，613梯度有限。
+v3真实epoch12同原生896分块COCO完成：烟.139353->.473153，纸.218733->.149054，
+其他四类整图不变；烟达到75.27%召回时P24.82%，P85/R75仍未过，不部署。
+v3_native_tiles/coco_full+tiled.json；不是用v3的fallback best(v1)。最终test不预览/评分。
+固定高置信其他类抑制烟纸虽不改其他类，却使纸匹配候选覆盖12/16->9/16、分块16/16->13/16，
+高分stone误压真纸；v4_asymmetric_duplicates/coverage_loss.json，规则不采用。
+v4_v5_weight_stats实际v5epoch7/8/9参数平均、512train图BN缓冲混合.25/.5/1，
+全部综合分数低于原v4；仅缓冲时学习参数严格不变，COCO5候选已复核，不改训练BN冻结策略。
+crop_visibility_audit_v2观察1200实际取样、6输入/RNG逐项同：裁剪保留烟348中11、纸225中28
+可见面积<50%，不证明误报因果，本轮没有删标签或改增强。
+新增独立ROI复核实验：refiner_objects 2392已知train物体=烟746/纸645/其他1001，
+含132作者非重点反例；不使用未知区域假负例，10个与重点框相交反例排除。
+原型官方FCOS COCO骨干EfficientNet-B3+GAP+3类Conv，224输入/8224763参数，
+真实三类CUDA正反向233梯度有限、ONNX3输入最大差<=1.05e-7；refiner_prototype/probe.json。
+fit_refiner_linear.py当前提取固定骨干训练特征，CPU只拟合小线性头后折回Conv，
+实际固定val候选框评分原confidence*class概率；其他4类原结果不变。非GT裁剪检测验收，
+尚无拟合效果/HBM/级联上板；不把新增学习网络放导航CPU运行。
+refiner_linear_full/log在validation/fcos_focus_20261108，unified session36086。
+bias8_isolated仍原1662357/1662359进程，已超过旧134失败20层，实际30+层继续，
+尚无其HBM/精度，不能称完整稳定性已验收；源码活跃期间不改，不重启旧prefix/finish服务。
+原O1编译/续接已完成，不再等待或重启；旧O2仍124失败。导航/Qt/相机/录包保持关闭，
+无实车命令、无提交推送；本车独立图像/米制GT仍缺，但公开数据和优化可继续，不标blocked。
+
+2026-11-08 07:51更新（FCOS goal active，下面06:51部分状态已被取代）：
+v7已正常完成12轮4179.6279秒，best仍初始化/v4分数.4897907404，未胜出；末轮
+烟.14099/纸.12707/瓶.67428。v7服务inactive/MainPID0；v8纸屑已真实开训，服务1635156，
+训练父1660787（其DataLoader子进程不是其他优化器），数据data_v8_swim3=1247图2239框。
+v8_command.json实际选v4 epoch8源SHA3ef68bec...，初始化SHA d4e38a7936396eeb1c09ac9bccbefe9
+358e348f281b8756b54f816b3154bb50b；原结构/legacy40%裁剪/中心监督0，12轮/1200/.0001。
+07:50已在第2轮有真实有限梯度，第1轮固定val烟.13711/纸.10496，尚未改善原best；
+外部小域分数不能当总体结果。v9服务1638415等v8、v10服务1645843等v9，保持单优化器。
+新增score-fusion消融：同v4/166图五个中心度指数，COCO复核默认烟.186177/纸.373012，
+最好分别只有.187354/.381815，无P85/R75阈值；不改生产评分。证据v4_score_fusion_v2。
+新增真实网格几何诊断assignment_geometry_fp32：full896下训练50/738烟、val15/93烟框内
+没有严格FCOS网格点，P2为3/738及3/93；纸训练632/val16均有。网格已与HEAL get_points
+逐值核对，float32源框/缩放匹配Samples；不是实际增强匹配、模型召回或准确率上限。
+1280/1536只有几何分析，尚无导出/编译；candidate_grid_examples.png已实际查看。
+大图原生896块/overlap.2/full_scale<.75消融完成：v4烟AP .186177->.392724，
+纸.373012->.201219，其他4类整图结果逐项相同；COCO P85/R75仍未过，联合方案不部署。
+166图2063调用/440.77秒为主机并行训练时的GPU数据，不是BPU吞吐；v4_native_tiles含逐图
+块/原图SHA/预测/COCO/decision，evaluate_native_tiles.py未接生产。最终test未预览/评分。
+后视mask校准ptq_masked32_cv410已1253.5814秒退出0并上板166图：HBM14123280字节，
+SHA bfdf8f59865b036e5ed463b57259ad34f38e10d8b325e8f15578ffb80f3fb028；实际nash-m/1Bpu/
+2U8 NV12/15F32，私有fcos-six-TR7DvGRc。任务P95 12.3288ms，AP50损失
+烟.0209823/纸.0226534/叶-.00847585/石.00103135/瓶.0388788/人.00620426，仍不采用。
+原32输入重建在venv OpenCV4.10全部逐值一致，再只改4个rear各27248像素；系统CV5
+重建有1/128差异已拒绝（ptq_masked32/failure.json），生产/J6M亦CV4.10；原遮罩不改。
+quant_info549项中仅2项阈值变化。新worker/离线报告增加预处理库版本，无像素行为改动。
+首次自动评测用base702图manifest，与参考data_v5b_real_stratified不同，严格拒绝且未
+执行板推理；已用正确v5b恢复完成，没有放宽身份校验，masked32_postcompile/recovery.json。
+旧controller失败和空目录six_masked32_validation_failed_data_identity保留。
+新validate_compiled_candidate.py显式--data，等现有编译完成后inspect/stage/val，
+只做私有目录，离线板测串行锁与导航无关。O1续接normalized_o1_postcompile_v2等待；
+参考必须six_hardware_preprocess_validation+data_v5b_real_stratified（SHA a21c90fe...），
+虽然base目录val JSON相同，也不能拿不同manifest复用。不再开旧finish_focus/test服务。
+偏置作业原ptq_bias8_norm32因全图逐层243秒/约18h超过原12h限制，验证后按来源PID
+TERM替换，1830.20秒退出143，replacement_reason.json。SDK磁盘源码未改。
+ORT fetch-only实际4层逐值相同但无提速，不采用。依赖prefix4代表层逐值同，前3层2输入
+实际校正全部参数同，但ptq_bias8_prefix长跑到20/274报corrupted size vs. prev_size，
+1846.5274秒退出134、无HBM/worker已退出；不是上板故障、超时或已证实SDK缺陷。
+旧bias8_postcompile_v2已因134退出failed；不能把它当仍等待或有模型。
+新IsolatedBiasExecutor每层启动全新Box64 Python/原ORT会话，保留同prefix/参数/输入及
+SDK偏置公式/选择，父进程仍保存原float参考。前三Conv/两实际输入再次校正：3偏置非零
+改变且全部参数严格同（isolated_correction/comparison.json，原13.04/隔离67.11秒），
+只是有限数值检查，不是完整274层稳定性验收。输入只缓存一次，临时每层模型/输出在其
+独有scratch回收，退出码/日志保留。bias_isolated_executor.py/source SHA f2a675f9...。
+ptq_bias8_isolated现已真实校准，父1662357/worker1662359，unified session1465，
+timeout172800，日志ptq_bias8_isolated.log；相同norm32/bias8/max/per-channel/O0，原
+v1权重SHA5b9a990...，不是当前训练v8。新续接bias8_isolated_postcompile（session8759）
+等待，完成后私有six_bias8_candidate/six_bias8_validation，尚无其HBM/精度结果。
+O1编译原1639596/worker1639598/session49992继续，07:50约62%，不要重复启动；
+后续同样只按真实process.json检查。原O2仍124失败无HBM，不恢复旧job。
+07:44实读本机只有v8/v9等待/v10等待和时钟服务、板端仅工程时钟；导航/Qt/相机/录包
+保持关闭、无速度/目标/初值，生产仍COCO80，未改release/current、标定、地图或录包，
+无提交推送。用户自测/独立米制GT仍缺，但公开数据/训练/量化可继续，不标blocked/complete。
+报告docs/reports两份FCOS文档、goal配置和进度图已更新，完整原始失败日志保留。
+
+2026-11-08 06:51更新（FCOS目标active，本轮有真实数据/板端/训练进展）：
+v6 P2已float_training_complete/12轮/5440.6438秒，服务inactive/MainPID0，最佳分数
+.48154394低于v4 .48979074，不采用P2。末轮烟.22347/纸.20853/瓶.68272。
+v7已由原队列实际启动：训练1646215/服务1624645，数据data_v7_salsa，原结构/legacy裁剪/
+中心监督0；v7_command.json选v4 epoch8源SHA3ef68bec...，初始化SHA
+ d4e38a7936396eeb1c09ac9bccbefe9358e348f281b8756b54f816b3154bb50b。
+06:40第1轮固定val烟.1263/纸.2032，外部域烟1.0不能当总体达标；后续真实轮次看run/epochs。
+v8/v9等待服务1635156/1638415保持，新增v10等待服务1645843，未并发开第二个优化器。
+ptq_balanced128已完成2304.423秒/退出0，HBM14123536字节，SHA
+52285d8af8917a3271dbc2b1198dc596f71a6bc9f15d1c78172e5c17aa37959e，实读1Bpu/2U8 NV12/
+15F32，私有板端fcos-six-A6mn2MZF，stage显式preprocess_workers4。相同166val实测
+任务P95 12.3228ms，AP50损失烟.01169/纸.03223/叶-.00848/石.05466/瓶.02949/人.00367，
+仍不采用；six_balanced128_validation/comparison.json有证据。原norm32亦未全类达标。
+旧compile_int8_o2已7200.0028秒真实退出124，1620412/14/15均消失，无HBM；timeout_note
+保留说明，不是SDK正确性失败/板端加载结果。未重启同作业。normalized O1仍活跃，
+worker1639598/父1639596，session49992/timeout28800；日志compile_normalized_o1.log。
+新ptq_bias8_norm32已实际校准：worker1647931/父1647916、session78590、timeout43200，
+日志ptq_bias8_norm32.log。保留norm32原图/权重/32输入顺序/max/per-channel/O0，仅legacy
+bias_sample8/bias_metric=mse；实际SDK日志确认weight.bias_correction(num_sample8,mse)。
+首8输入为outdoor_leaf四路各2份，原图不变；PTQ偏置校正不是QAT，尚无HBM/精度结论。
+06:51已实际进入bias correction 0/274节点阶段，worker RSS约19.5GB；这是主机编译阶段内存，
+不是板端推理内存。后续继续先看该PID/进度/真实process.json，不因观察超时重启。
+后续完成后inspect/stage用ptq_hardware_preprocess/export，再严格reuse其166图参考。
+新数据data_v10_taco_hard_crops已审核并可训：1389图2304框，manifest SHA
+28b3caa50d87676345e3dbc2cb7719d327bb4d30f67930cac8a2714459649b2e。
+从原TACO训练117张图派生142裁剪（不是新独立场景），含91无已知任务正目标的反例，另
+65继承框=15烟/13纸/37瓶。原作者非目标16类定额/每父图最多2，排除与Unlabeled litter框
+相交候选；163提案11页全视觉审查，20材质/边界/非饮料瓶/模糊排除+1新重复排除。
+SHA及D4双哈希对全部原图比较，无命中旧图；不能证明物理场景独立。固定4个评估JSON字节不变。
+proposal_train/duplicate_audit/training_review及生成/定稿源码快照随数据；实际CUDA正反向
+hard_crops_training_smoke.json通过。另新目录独立重新生成：8元数据SHA+163JPEG一致，
+hard_crop_reproduction.json，Pillow10.4/NumPy1.24.4/JPEG6.2环境随包，不是模型精度验收。
+prepare_taco_hard_crops.py包含准备/去重/审核定稿；docs/reports/FCOS_DATA_REVIEW_20261108.md
+有经过核对的复现命令。原瓶类映射含Other plastic bottle比矿泉水瓶宽，新裁剪未强化非饮料瓶；
+原基线/评估标签未改。v10等v9正常完成后仅换数据，继承胜出权重的结构/裁剪/中心监督，
+12轮/1200样本/LR.0001，选择写v10_command.json。continue_salsa_training新支持显式epoch/
+samples/lr及中心监督缺省继承，并在新作业初始化存实际载入launcher源字节；旧等待作业配方不变。
+另检验输出100->300容量：v4同前向原100框为严格前缀；COCOeval per-class maxDet100复核
+烟AP .1861766->.1861723、纸.3730119不变，重点P85/R75均未过，无收益，不改运行默认100。
+v4_decode_capacity/comparison和coco_100/300证据；其CPU时间是主机数据，不是J6M。
+新增evaluate_decode_capacity.py仅离线val；最终test未预览、评分或入训，重复检查只用身份。
+导航/Qt/相机/录包保持关闭、无运动/目标/初值，生产仍COCO80，六类仅私有候选；标定/地图/
+release/current不改，无提交推送。本条取代下方P2仍运行/O2仍运行/128校准未测等旧状态。
+
+2026-11-08 06:14补充：compile_normalized_o1已从ptq_hardware_preprocess量化BC实际启动，
+输出同名目录，unified session49992，timeout28800，日志compile_normalized_o1.log；
+recompile_bc.py新增可配置--timeout，旧O2在运行的7200秒限制未被更改，待其真实结果。
+CPU预处理并行已实现：scripts/bev_fcos_worker.py读取deployment.preprocess_workers，默认1；
+仅JPEG解码/resize/NV12可并行，BPU会话/缓冲始终主线程串行且原相机顺序。新增prepared_wait_ms，
+image_pipeline_ms包含准备后等待，不可相加当整组时间。生产COCO默认保持1，没有切换。
+同归一化HBM32组保存四视图1/4线程实测6.498->7.933组/s，整组P95 166.603->142.317ms；
+128张的类别/框/置信度全相等，pipeline_preprocess4/comparison.json逐组证据及两份benchmark
+保存真实检测框。私有4线程配置pipeline_preprocess4/candidate_profile.json；后续stage工具
+--preprocess-workers 4显式指定，缺省1。此性能为保存图/独立板端JPEG协议，不是实车采集到地图。
+center负例监督另完成P2结构实际CUDA反传，center_negative_p2_smoke.json，五层strides4..64，
+66836网格点/360中心点，损失梯度有限。默认0与旧源码实际梯度完全一致的证据继续有效。
+06:12实读P2完成9轮仍在训，v7/v8/v9等待服务分别1624645/1635156/1638415；没有其他优化器。
+主机仅4个fcos训练/等待服务及j6m-b-clock；板端除系统服务外仅工程时钟，导航/相机/Qt/录包未开。
+其余06:03状态保持，最终test仍未消费、目标active、未提交推送。
+
+2026-11-08 06:03更新（FCOS goal仍active，取代下方旧编译/数据状态）：
+ptq_sensitive16已完成1189.02秒/退出0，1Bpu，HBM SHA e12180d9...；166固定val实际
+任务P95 16.158ms，AP50损失烟.01750/纸.04084/石.07873/瓶.03253，未改善且超时，不采用。
+其日志可选BC逐层余弦诊断因缺固定名optimized_float参考图提前返回，已记录diagnostic_note，
+没有隐藏或宣称诊断通过；实际HBM编译与独立板端166图对照均完成。
+ptq_hardware_preprocess已1063.76秒/退出0；同v1权重/32校准，仅将开头归一化交编译器。
+normalized ONNX SHA a0fd7e18...，3输入45输出证明new(normalize(raw))==old(raw)，max0，
+两图输入值域不同。HBM SHA98eb90487e68389a5b5a52a0b4b75e9eabcd7157d2a8e7aa24f90673a8c9218c，
+实际1Bpu/2U8 NV12/15F32；私有板端fcos-six-dtK39foz，six_hardware_preprocess_candidate。
+新图独立166图浮点/BPU验证完成：任务P95 12.3573ms，损失烟.02130/纸.02267/叶-.00848/
+石.00103/瓶.04114/人.00620；仍未全类<=.02，不选生产。profile记录normalized浮点输入，
+实际HBM仍原NV12，禁止重复归一化。首次生成input_source旧键由SDK NV12默认pyramid解析，
+实际HBM语义已确认；原作业配置保留，未来生成器已修正新键，input_source_note有证据。
+ptq_balanced128正在校准/编译：worker1637973/父1637970，unified session55919，
+timeout28800，日志validation/fcos_focus_20261108/ptq_balanced128.log；128图=96训练正例
+(含20 SWiM3纸图)+16 SALSA反例+原16室外视图，仅换校准输入，图/权重/max/per-channel/O0不变。
+后续inspect/stage用ptq_hardware_preprocess/export；对同图可严格reuse其166图浮点参考。
+O2旧作业1620415/父1620412仍在运行，7200秒超时约06:26；05:59约17%，勿因观察超时重复启动。
+P2训练1627130/服务1609338仍运行，05:59已7轮，尚未改善最佳；v7原队列1624645继续等待。
+SWiM3作者源commit1573cfe54241e6ee68590c68d9a26ba5d085f47d，当前3类与根10类不一致，
+仅使用Old_version class5。253训练导出，全部D4去重对1624参考，13旧近重复+4新重复排除。
+权威审计swim3_review_exact/audit.json；全部15页236图已视觉审查，22网络素材/水印等排除，
+按重复场景族限额后选86图276作者纸屑框。日期族/文件名/感知哈希不证明物理场景独立，
+不以SWiM3预留视图作独立验收。数据data_v8_swim3=1247图2239框，manifest
+672495b91a6c5160f9834dcf0834b76ddb120f43d2e5e0a3716b791b329d56be，四份评估JSON逐字节不变，
+真实CUDA正反向通过swim3_training_smoke.json。新paper服务1635156等v7正常结束后12轮v8。
+continue_salsa_training.py新增显式队列参数，默认v7配方不变；实际v8选择会写v8_command.json。
+重新检索CigWasteNet与旧runtime/fcos_focus_20261108/cigwastenet完全同源/同commit，12预览SHA
+全部相同，不再重复追加，review_decision.json已记录；此来源v2曾试过未改善。
+v1验证错误分解：93烟头60个短边<8px，纸仅16GT，37FP@.4；v1_validation_errors有逐图证据。
+新v4整图/四裁剪验证完成，烟AP .1861->.3784、纸.3730->.3601；仍未达标。v1和v4跨类别NMS
+离线比较均损伤其他类，不采用。新可选known-center-negative-fraction .5仅补已标中心区域
+未知竞争类负例，默认0损失/梯度与旧源逐值相同；实际CUDA中心mask/负梯度方向/空图/回归/
+中心度/反传通过center_negative_training_smoke.json。是训练假设，不是新真值或实测精度。
+center服务1638415等v8正常完成，再以同v8数据做v9单独监督实验；v6/v7/v8仍默认0。
+四个训练服务中仅P2有优化器，其余等前置作业；勿并发开新训练或恢复旧finish/test任务。
+独立本车米制GT/类别实物确认仍缺，最终test封存。导航/Qt/相机/录包继续关闭，无动作。
+生产仍原COCO80，所有六类为私有候选，未改release/current、标定、地图，未提交推送。
+最新数字见docs/reports两份FCOS报告、progress_latest及各comparison.json；旧pending表述已过时。
+
+2026-11-08 05:02更新（FCOS goal仍active，优先于以下旧训练/编译状态）：
+v5已正常完成12轮3971.512秒，未超过v4 best，服务inactive/MainPID0；固定test仍未开。
+P2已实际开始：父服务1609338、训练1627130，train_v6_p2_real，第1轮有真实梯度，
+CUDA峰值约5.74GB。v6_command.json选v4 epoch8/SHA3ef68bec...，P2初始化SHA
+af1cc5da214dd3b045f8c3c779cad23d24b7963b6547d5a90ca588018c8ade1a；同v5数据/裁剪/
+采样/损失/优化器，仅改结构。不要重复启动或恢复旧finish_focus（会过早消费test）。
+新SALSA原始作者标注固定commit b1ca74431fe7c7db8b71378f2deac14773648f58，排除
+TACO派生文件，取得95烟头图325框，固定63train/15val/17test；仅审查训练图，7张
+电子烟/包装或模糊存疑排除，保留56图209原框。另100候选纸类训练图134框，视觉审查
+后9图10纸屑框、63图纸盒/杯等反例，28存疑排除。5反例图同时有烟头正框，合并新增
+123图219框、58张纯负图；data_v7_salsa总1161图1963框，manifest SHA
+454dbf132dccb1a39060ca175ef633546166c21f97408be94191f343b7afd418。
+原4份val/test JSON逐字节不变，2批新增正/负样本实际target/loss/CUDA反传通过
+salsa_training_smoke.json。训练框来自作者，筛选是Codex视觉类别审查，不能冒充独立
+人工实车真值；新SALSA留出宽泛类别未另审，不用于任务精度宣称。审查记录分别在
+salsa_review、salsa_paper_review；docs/reports/FCOS_DATA_REVIEW_20261108.md有详情。
+autolabor-fcos-salsa-train.service父1624645等待P2正常完成，再按固定val/其他四类floor
+选结构/权重，用同配方训练v7；不要并发再开训练。新采集188实车图仍无标签/米制GT，
+不能从公开数据或投影值补真值；ISX曝光时钟尚未验证，不能称47组曝光同步。
+ptq_head16已编译成功，私有HBM SHA5ce95fc4...，实际1Bpu节点；166val任务P95
+20.776ms、纸/石/瓶AP损失.04909/.05118/.03076，不采用；原INT8基线13.126ms保留。
+ptq_search8也完成1871.005秒退出0，1Bpu，HBM SHA
+d4480408ed858fe2d46b281b27eb01c69a999ef7d636f0163170082707e5f795，私有板端
+/map/conbine_navigation/fcos-six-r4DNzIHO；工具选max-percentile .99995/per-channel。
+同166val精度损失烟.02791/纸.06870/叶.03360/石0/瓶.01789/人.00121，任务P95
+13.208ms；改善石瓶但重点类更差，仍不选生产。三组COCOeval复核基线AP一致。
+下一组ptq_sensitive16正在实际校准：父1626484/worker1626487、unified session8642、
+timeout28800，仅原报告cos<.8的4个backbone project Conv(block5/8/10/12)输入/权重/
+输出16位，其余原max/per-channel/O0；待实际编译/分工/166val，不能假定成功或改善。
+compile_int8_o2仍运行，父1620412/worker1620415、session61981、timeout7200；05:00约14%，
+日志validation/fcos_focus_20261108/compile_int8_o2.log，必须先查PID/process再操作。
+CPU fcos_decode改为精确稳定topK局部分区排序，120边界/等分案例及6 HEAL参考通过；
+J6M原INT8实际166张输出旧/新严格相等、AP完全相同，同轮交替CPU解码中位5.733→4.476ms、
+P95 9.229→7.798ms。证据decoder_optimization含旧源码SHA及board_comparison。
+32保存四视图连续协议实测6.277Hz/整组调用P95 165.953ms，只支持保存输入吞吐结论；
+不是曝光同步或采集至地图延迟。原六类ground_objects白名单实际供bev_cleaner读取，
+scene_ground_objects保留行人显示，person不进入清扫列表。原后视车体像素mask保留。
+板端/map曾上传满，核对主机对应字节后仅删除两次评测临时NV12共278MB，主机源保留；
+新evaluate_bpu_saved通过SSH stdin逐帧传输/校验，支持严格同身份reuse-reference，
+不再板端存整套输入。statvfs根用户剩约275MB而非特权可用0，后续避免大文件缓存，
+不清理无关数据。board_scratch_cleanup_0424.json有证据，失败首轮亦有failure.json。
+最新报告docs/reports/FCOS_BPU_VALIDATION_20261108.md，进度图可由summarize_experiments.py
+重建。导航/Qt/相机仍关闭，本机活跃仅训练，板端仅时钟服务；无动作/录包/初值/目标。
+生产selftest配置仍原COCO80，所有六类只在私有候选验证，未改release/current或标定，
+没有提交推送。旧的无HBM/头16仍编译/v5仍训练表述均已过时。
+
+2026-11-08 04:07更新（取代下方“无六类HBM/QEMU仍活跃”）：首个六类nash-m HBM已
+成功生成且上J6M实测；goal仍active未达标。compile_bc_box64/process.json=0、499.755秒。
+HBM为build/fcos_selftest6.hbm，14175760字节，SHA
+1823d6d0d82079c982769c7493c23734d35e085a36191e6c86c644dfa5790502。
+model_info.json实读1Bpu节点/2U8 NV12输入/15F32输出，分类通道6、名fcos_selftest6。
+权重仍v1最佳epoch17，不是新v4/v5。源export_final及完整变换链SHA已核对。
+stage_fcos_candidate.py已实际成功，候选板端/map/conbine_navigation/fcos-six-Csn2kqJi，
+本机six_candidate/candidate_profile.json；仍用binding_optimized2的DNN3.15.8私有库。
+六类实际导航视觉协议已跑4保存JPEG，navigation_six_interface/interface.json通过，
+类顺序正确/person不清扫，单组主机往返153.49ms（非采集至地图、非持续帧率）。
+166固定val相同NV12的ORT浮点/BPU对照已完成：six_bpu_validation/comparison.json。
+BPU任务中位12.833/P95 13.126ms；CPU解码P95 9.615ms，输入后推理+解码P95 23.916ms。
+AP50浮点->BPU：烟.1468->.1384，纸.3789->.3389，叶.9915->1，石1->.9489，
+瓶.6213->.5915，人.9981->.9969。纸/石/瓶量化损失.04003/.05112/.02980超过.02，
+不能称量化精度已达标；识别AP也仍远低于目标。数据是val，最终test仍未开。
+新检测头16位实验ptq_head16：从同一已验证float图、同32校准图，仅135个head Conv/Relu
+节点设InputType int16（Conv权重默认8），其余和O0均不变。实际worker1614690（父
+oe391_run1614688/bwrap1614689），unified session82067，timeout28800；已校准/量化/
+转换，04:06编译13%，日志validation/fcos_focus_20261108/ptq_head16.log。先查PID/
+process.json，不要重复启动。新HBM完成后必须inspect分工并用相同166val实测精度/延迟，
+不能从16位配置推定效果。staging工具仍可复用ptq_box64_resume/float_lineage.json。
+QEMU原工作1584368已按核实身份TERM停止，实际process.json=143且PID消失；原因是
+Box64六类路线已实际编译并板端验证，结束较慢重复任务，保存全部QEMU产物/日志；
+cancellation.json记录原因，不当作SDK失败，勿恢复旧QEMU浪费重复工作。
+v4已完成12轮best分数.48979074，v5实拍训练已正式运行，真worker1614303/父服务1601172，
+04:06已2轮；数据1038图/1744框、初始化选择文件v5_command.json。P2父1609338仍等v5。
+新增recompile_bc.py能在新目录直接重编译现有BC，支持O0/O1/O2、7200秒，不重做校准。
+README/FCOS_SELFTEST已更新当前状态及测试封存，真实板端报告和可复制命令见
+docs/reports/FCOS_BPU_VALIDATION_20261108.md。导航/Qt/相机仍全关，生产selftest配置
+仍原COCO80；只私有候选上板，无current/release切换、无动作/录包/提交推送。
+
+2026-11-08 03:34 goal仍active，有实质进展，导航/Qt/相机保持关闭，无动作/录包/推送。
+本轮完整交接见docs/reports/FCOS_PROGRESS_20261108_0334.md，优先于下方旧状态。
+v4父1584189已8轮，best选择分数.48979074>v1 .47611754；v4_snapshot_0325保留第7轮
+候选(烟.1472/纸.3908/瓶.6636，其他四类floor通过)。v5服务1601172仍等v4。
+新P2结构native_p2.py保留原BiFPN及P3..P6，实际12保留张量差0、224网格、新分支
+真实梯度与四步训练/ONNX通过，MAC+40.12%，不是精度提高或BPU延迟结论。
+P2服务现PID1609338等v5，之后用相同数据/采样/裁剪/优化器跑12轮。将从v5所有
+epoch候选筛选其他四类下降<=.03的初始化；以后focus训练保存仅权重的epoch_##.pt。
+六类导航视觉接口已写，可选trained_selftest6 profile；实际原COCO80四JPEG协议
+通过，当前config/selftest_fcos.json仍原COCO80，未切生产/板端current。
+Box64复用已优化且Resize等价修正图，官方skip_optimizer仅跳过已完成优化，32图校准/
+量化/HBIR转换已完成，ptq_box64_resume/build产生quantized_model.bc(12955436B)。
+首次试跑1200秒上限偏短，实际执行超时code124、原PID1606473消失，进度100%但无HBM。
+不是观察超时，不能说原进程仍运行。已从BC继续、不重复校准：autolabor-fcos-bc-resume
+服务1610306，真正worker1610313/父1610310，目录compile_bc_box64、timeout7200、
+日志validation/fcos_focus_20261108/bc_resume.log；03:34到16%，先查实际PID/新process.json。
+原QEMU1584368仍活跃，正式校准第二段27/32，timeout28800，不要重启活跃任务。
+仍无六类HBM/量化精度。inspect_hbm.py已在匹配环境检查官方80类HBM，1Bpu节点。
+HBM产出后用inspect_hbm、stage_fcos_candidate、evaluate_bpu_saved及verify_navigation_fcos_interface
+做实际六类验证；工具/具体输入/库/来源链见上述报告，别自动改生产配置。
+47组188本车图原BG01明确未曝光同步；timing_calibration_v2.json恢复了原时间与T/K，
+ISX计数无验证epoch，ZED有SDK时间但未独立验证。前视到BEV快照差中位367.719ms/
+P95 416.015ms，非到地图延迟；300ms目标未达证据不足。空标注/米制表已备在
+vehicle_annotation_kit；物料身份/独立标签/真实XY仍缺。室内留出，室外叶/水用过PTQ。
+
+2026-11-08 02:46 数据分组补正：第一次data_v5_real的43张新增外部val没有烟头正例，
+在v1_road_validation.json验证后发现；该版保留但不用于后续v5训练。修改prepare_road_focus.py
+保留原全部验证块，再额外留出一个cigarette连续块，不把已看过的val移回train。
+新data_v5b_real_stratified为1038训练图1744框，新增156图/烟头50纸42瓶38框；补充val
+69图（CLICK19+Road50），共23烟头/36纸/12瓶框；原val166/test122及外部test74字节
+不变，旧62外部val图全保留，split_check.json通过。continue_road_training.py已改选b版，
+仅重启尚在等待的autolabor-fcos-road-train.service，当前PID1601172；没有打断v4训练。
+v4实际第1轮继续，v3已完成状态保持；v5尚未开始训练。新v1_road_b_validation对69图
+跑full/tiles（仅val），正在/即将完成，输出validation/fcos_focus_20261108/。
+QEMU校准正式batch8于02:42再次Resize失败后自动退batch1，已实际1/32、每图约42秒；
+主进程1584368仍活跃，无HBM。下次先查实际PID/process.json/日志，不要重启该活跃任务。
+resize_scales2候选已实际batch2通过，可供后续新权重导出避免此错误；当前任务原图不动。
+其余板端60输出差0、反量化性能改善、32未标注原始照片、生产和车辆全部关闭状态保持。
+
+2026-11-08 02:42 goal仍active且未达标，本续轮有实际数据/板端/量化进展。v3纯实拍
+12轮已正常完成（3891.802秒），所有轮均未超v1，best仍初始化候选；原服务inactive。
+v4裁剪对照已由autolabor-fcos-crop-ablation.service实际启动，父PID1584189，子train_native
+命令含--legacy-crops，输出runtime/fcos_goal_20261108/train_v4_legacy_crops。不要重复启动。
+新autolabor-fcos-road-train.service/PID1599100等待v4成功后跑v5，脚本continue_road_training.py。
+从v1/v3best/v4best中按验证分数及其他四类降<=.03选初始化，记录v5_command.json，12轮/
+1200图/lr.0001，输出train_v5_road_real；不会开最终测试或部署模型。原固定测试继续保留。
+已下载Road Garbage原完整324图/VOC，包SHA044bfadc6620936b03ca3883d04e41dcf52c1f1435358382816d6b0e052e9140。
+新prepare_road_focus.py产生data_v5_real：排除cigaux+原重复/近似留出后1042训练图1760框，
+新增160图，烟头66/纸屑42/瓶38框；原166val/122test JSON逐字节不变，外部val62/test74，
+含CLICK原19+19。原Road test未用于训练，原train按连续命名块分20%补充val；像素去重
+不等于物理场景/实物独立。新四种正负样本实际target/loss/反传通过，road_data_smoke.json。
+另从HF作者CC0路面照片仓库固定commit c8f70e305dfaaafcdb338df109d3487f57921ece抽32图，
+real_cigarette_photos/manifest.json、contact.jpg完整；归档397图，Range约213MB，逐成员
+CRC/SHA核查，未验证完整2.6GB归档SHA。没有标注，保持unlabeled/training_eligible=false。
+新surround/fcos_tensor.py用真实metadata映射2NV12输入/15输出、6或80类、NCHW/NHWC。
+四项打乱张量/输入的数值测试通过。J6M私有fcos-binding目录离线跑官方80类HBM，旧接口
+与新DNN3.15.8 generic接口四原图60输出完全相同；未测6类HBM。共享tensor_executor.cpp
+新增S32连续行快路径与dequantize_row.h，保留原stride/量化/有限检查及默认3.14.5版本；
+bundle.py和board_reference_check.py补上传头文件依赖。200060标量边界/溢出比较通过，
+优化版实际60输出再次差0。binding_baseline2与binding_optimized2各12次：generic输出处理
+中位10.538->2.744ms/P95 10.975->3.188ms；后者设备提交等待P95 4.531ms。小样本、官方
+80类基线，不能称6类性能验收。baseline2的source_sha字段曾因变量重用误记JPEG，原证据
+不改，source_hash_correction.json给出HEAD C++更正；后续脚本已修正。首次baseline缺板端
+cv2、首次optimized记录变量错误均终止，日志保留；改为主机转换保存JPEG到NV12再送板端。
+QEMU原PTQ主进程1584368仍在运行（timeout28800s），02:37已完成第一段数据forward，
+02:38开始正式max/per_channel校准，日志在ptq_qemu_headless_compile.log，不要因日志慢重启。
+还没有6类HBM。新rewrite_resize_scales.py另存候选resize_scales2，把24个已核对的2倍
+空间Resize的固定sizes改为scales[1,1,2,2]，避免后续校准改batch导致ORT双线性错误；
+三图45输出差0、实际batch2比逐图最大差.000032425。原图/活跃转换/SDK源码未改。
+v1额外外部62图验证（非test）正在evaluate_focus，输出v1_road_validation.json；该脚本
+新报告标签/manifest SHA和分来源指标，不能把CLICK和同一蓝地板Road混成独立实车验收。
+导航/Qt/相机仍关闭，无运动/目标/初值/清扫/录包；仅私有BPU离线测试，没有生产release/
+current切换、无提交推送。当前目标缺真实物料确认/本车标注/米制真值，独立开发仍有进展。
+
+2026-11-08 02:12 goal续轮有实质进展，目标仍active未达标。v3纯实拍训练仍在运行
+（autolabor-fcos-real-train，原PID1578719），已到第6轮，尚未超v1。新增--legacy-crops，
+4次反传检查通过；autolabor-fcos-crop-ablation.service（PID1584189）已等待v3成功后从同一
+v1权重跑v4，仅裁剪回原40%方式，输出runtime/fcos_goal_20261108/train_v4_legacy_crops。
+该队列不打开测试集、不导出/部署生产模型。以后新训练存源码快照、主要版本/TF32配置。
+官方pycocotools COCOeval复核v1，重点AP50与原.14684468/.37902346一致；阈值曲线无同时
+P>=.85且R>=.75的点。工具audit_operating_points.py及v1_coco_operating.json为证据，
+只允许val选阈值，测试仍保留。实际6类效果还差，不称优化已成功。
+已准备私有ONNX PTQ环境 tools/fcos_selftest/oe391_run.py/oe391_entry.py，实际import版本
+hmct2.8.4/tcui3.5.16/hbdk4.11.11/onnx1.15/ORT1.19/numpy1.23/torch2.6CPU；原SDK不改，
+PyTorch插件/QAT未运行。32校准输入含16原公开train+16本车室外叶/水记录，室内整组保留；
+路径runtime/fcos_goal_20261108/ptq_baseline/job.json，原值YUV float32 NCHW npy。
+Box64 ptq_baseline在optimize时报heap错误134，固定实测15输出尺寸ptq_static仍134，
+减少CAPI预载的ptq_box64_minimal亦134；均终止并保留日志，原因未定，无HBM。
+QEMU首试ptq_qemu在import cv2缺libGL退出，已仅在私有ptq/site安装4.6.0.66-headless。
+当前QEMU实际任务ptq_qemu_headless已通过float图优化并进入32图校准，启动主工作PID
+1584368（qemu-x86_64，父Python launcher在同目录配置命令），unified exec session81175。
+对应命令含oe391_entry.py -m horizon_tc_ui.hb_compile与ptq_qemu_headless/compile.yaml，
+截止记录仍活跃；process.json仅结束后生成，须先查实际/proc或ps，不能因日志暂不动就重启。
+此进程可能较慢，timeout28800秒。日志validation/fcos_focus_20261108/ptq_qemu_headless_compile.log。
+固定尺寸修改数学不变，三输入45输出差0；优化后float图再与原图比三输入45输出亦差0，
+证据optimized_float_equivalence.json。还没有量化模型精度、六类HBM或J6M上板结果。
+J6M SSH实读在线/hobot6.1.158/aarch64，未启相机/导航/动作；旧COCO80配置保持，代码未推送。
+真实物料问题的异步答复仍未收到；188本车图继续unlabeled，不当独立GT。后续可在校准任务
+运行期间继续数据/裁剪/小目标尺度研究；HBM产生后须按真实IO绑定并验证BPU/CPU分工。
+
+2026-11-08 01:26 用户明确“时间多额度多、慢慢训练优化、定目标进行”，已创建Codex长期
+active goal，不设token预算（用户未给数值）。目标/config/fcos_optimization_goal.json和
+docs/FCOS_OPTIMIZATION_GOAL.md：独立公开测试重点两类各AP50>=.70、val选阈值后P>=.85/
+R>=.75，其他类降<=.03；BPU精度降<=.02及板端/端到端性能；独立本车识别/米制定位验收。
+均为未达到的验收目标，不能写作已实测。保持导航/Qt/相机关闭、不实车控制，目标未完成。
+v2已完成12轮(3879.94s)，全轮未超v1，best仍初始化候选；记录完整、不称优化成功。
+已停原focus-finish等待服务，长期优化阶段先封存测试集，方案确定后再做最终测试；未开启
+测试集新旧比较或新HBM部署。v2第11轮last的额外验证分块仍弱于v1；该次读取当时可变last，
+没有捕获权重SHA，故只作诊断，不当作最终可复现验收。现checkpoint读取已单次读入并记录
+SHA/epoch，后续evaluate_focus报告包含该证据。
+小目标896全层网格覆盖：原训练479烟头有48无内部采样点，验证93中15无点；stride4理论
+减到3/3，不代表新结构已经训练/提精度。暂无架构切换，先做来源消融。
+01:36已启动autolabor-fcos-real-train.service，输出runtime/fcos_goal_20261108/
+train_v3_real_only；从v1best，沿用v2的12轮/1200样本/batch2/lr.0001/focus，仅排除cigaux，
+有效882图。新增--exclude-sources，4次新来源/六类/负例反传检查通过。不要重复启动。
+原录包离线抽47组同步四路188张JPEG，路径runtime/fcos_goal_20261108/vehicle_review，
+SHA校验且metadata标unlabeled/training_eligible=false。已异步问用户：室内包白碎片实物是
+纸还是塑料、是否有黄烟头；未获答前不将模型结果当实景GT。未开相机/录包或任何运动。
+后续并行推进数据审计、纯实拍对照、真实样本标注和J6M编译环境；实景米制GT仍待补。
+v1/v2/数据/地图/标定/其他改动保留，无提交推送。本条取代下方finish自动测试/导出安排。
+
+2026-11-08 用户要求网上找数据继续优化白纸屑/黄色烟头。v1已实际完成20轮，3846.18秒，
+best为第17轮，原验证mAP50=.689301（烟头.146845/纸.379023）；export_final的96张校准图
+和ONNX已完成，三图15输出最大差.00013924，但六类HBM仍未编译/上板。新下载CigWasteNet
+固定commit7e633c9b...，2000图/2000个class0 OBB，未见class1且与README统计不符，按辅助
+素材只选原train800图，不当作独立实景验收。CLICK Trash v2用HTTP Range取218图，成员CRC/
+SHA检查通过，新增train180图（200纸团框/33同图瓶框/51无本任务正目标图），外部val/test
+各19图。合并训练1682图2414框；原166验证/122测试JSON字节不变，新增SHA/pHash/dHash
+留出重复检查无命中。数据runtime/fcos_focus_20261108/data，许可/来源/清单随任务保存。
+修改native_float.py及train_native.py增加仅--focus启用的已知正点全类互斥监督，未知背景
+仍屏蔽缺标类别；真实target/FocalLoss梯度检查及新数据/六类/负样本4次反传通过。烟头/纸
+优先重采样、按目标16～48像素裁剪，Cig辅助来源图系数.2，保持896/15输出FCOS图不改。
+00:28已启动独立autolabor-fcos-focus-train.service（PID1560130），从v1best续训12轮、
+每轮1200图、batch2/lr.0001，输出train_v2；选择分数=.5六类mAP50+.5烟头/纸平均AP50，
+保存初始候选且不使用测试集选权重。baseline.json复现原分数。autolabor-fcos-focus-finish
+service（PID1560467）等待成功后自动在原测试集对比v1/v2整图及分块，写test_comparison，
+再导出export_final；原focus-export等待服务已停止，勿重复启动。用systemctl/run.json/
+epochs.jsonl判断实际进度，不把本记录启动状态当最终成绩。
+离线v1分块对照：166验证图，烟头AP50 .1468->.3145，但conf.4精确率.2377->.1746，纸AP
+.3790->.3631；其他四类原检测不变。未启用生产分块或降低阈值，等待新训练固定测试对比。
+误报切图确认瓶子会被当烟头、白塑料袋会被当纸；证据validation/fcos_focus_20261108/。
+导航/Qt/相机继续用户关闭状态；未发运动/目标/清扫/录包，不改地图/标定/IGO或提交推送。
+生产仍原COCO80 person/bottle配置，行人始终不作垃圾。docs/FCOS_SELFTEST.md已补来源、
+统计、训练/后处理命令和实测范围。本条替代下方v1仍训练状态，新一轮正在离线推进。
+
+2026-11-07 22:52 用户提供 Downloads/dpx 的五个 COCO 包，恢复六类 FCOS 任务。
+已校验原包并在 runtime/fcos_selftest_20261107/data/selftest6 私有副本合并：990 图、
+2012 框，训练702/验证166/测试122；TACO合并109次重复引用、64图EXIF转正，按来源分组
+及文件SHA无跨集合重复。瓶类只取塑料瓶，包内104玻璃瓶框不作正样本；行人仍非垃圾。
+落叶仅30原图，FODA碎石场景集中，不能将其验证结果当实车泛化。新增prepare_dpx.py、
+native_float.py、train_native.py、export_native.py；采用实际HEAL FCOS浮点模块，CPU只做
+数据准备，本机GPU训练。首次FP16反传非有限，已改正式FP32；六类代表样本6次反传通过，
+未知来源类别梯度掩膜检查通过。官方权重迁移只换6类分类层，原系统Python/插件未改。
+独立systemd用户服务autolabor-fcos-selftest-train.service（启动PID1527194）正在20轮训练，
+输出runtime/fcos_selftest_20261107/train_v1，已完成第1轮、best.pt/last.pt可读；日志和逐轮
+实测在validation/fcos_selftest_dpx_20261107/training.log及train_v1/epochs.jsonl。
+第一轮仍烟头/纸屑较差，不做精度达标结论；后续先查看run.json与服务状态判断是否完成，
+勿重复启动。ONNX导出/校准样本工具已写，量化编译与六类HBM上板尚未完成；默认后端仍是
+原官方COCO80、仅person/bottle，不能称六类BPU已经部署。导航/Qt/相机保持22:35关闭状态，
+未因训练重启，未发任何运动、清扫、录包命令。原包/地图/标定/其他任务改动保留，无提交推送。
+docs/FCOS_SELFTEST.md含数据表、训练/导出命令。本条取代下方六类任务暂缓和无后台训练状态。
+
+22:59 补充：第1轮权重已导出ONNX到export_verified，三张不同来源图的15输出与CUDA
+严格FP32对照通过，最大绝对差0.000457；24个仅训练集校准输入及候选compile.yaml已生成。
+ARM Torch CPU前向同权重出现NaN，CUDA有限；默认TF32回归差最大.176，关闭TF32后上述
+对照通过。失败和通过日志保留，未修改系统环境。autolabor-fcos-selftest-export.service
+已启动等待当前训练正常完成后导出最终best.pt和96张校准输入至export_final；此为本任务
+后处理，不会自动开启导航或部署。训练/后处理实际状态以systemctl与run.json为准。
+六类HBM的量化编译/真实张量绑定/上板验证仍未完成，原80类BPU配置不改。
+
+2026-11-07 22:35 用户要求关闭完整导航和相机。已正常停止 session-20261107_203315-2，
+板端 guardian returncode=0；Qt/导航及识别服务、BEV、四路采集均 inactive/MainPID0。
+四路退出时恢复的旧 j6m-b-camera-sender 已再停止，camera-link 保持停止；两端无相关
+导航/采集进程，11583/11587/17441/17442/18882～18885 无监听。本机 ZED 与 J6M ISX
+相机锁均实测取得后释放。两项录包和独立建图均停止；手机语音与时钟服务未操作。
+当前完整导航、Qt 和四路相机采集关闭，软件停止不代表相机断电；不自动重启。
+证据 validation/full_shutdown_20261107/。地图、原录包、模型和配置保留，未提交推送。
+本条替代下方导航/Qt/相机仍运行的状态；默认 CPU IGO 和底盘暂不控制偏好保持。
+
+2026-11-07 用户要求用Downloads/Heal-main (1).zip的FCOS+BPU接入完整导航，随后限定
+烟头/纸屑/落叶/碎石/瓶子/行人六类，行人不作为垃圾。已按源码修复FCOS解码为位置top-K、
+ReLU距离及sqrt(cls*centerness)，4组原HEAL Torch对照通过；原官方COCO80 HBM SHA
+1daacc7d...在J6M BPU常驻，config/bev_detector.json默认fcos_selftest_bpu，实际服务1355522，
+四路约3.4fps，单图vendor推理4.2～4.6ms。当前只输出person/bottle，清扫候选只含bottle；
+这不是六类已训练模型。原YOLO保留，识别服务单独切换，live985794/Qt/相机未重启。
+源码0.14.0私有副本runtime/fcos_selftest_20261107，已生成fcos_selftest6训练配置但未训练。
+用户明确“你告诉我需要什么数据集，我下载标注好的数据然后发给你，现在可以先不做”，
+已停止本轮TACO/岩石下载进程1360529/1375239，保留部分文件；PennFudan完整包及官方浮点
+权重已下载校验。无后台训练/量化/编译。落叶Roboflow下载需登录401；石块挖掘数据视觉尺度
+偏大，不当作小碎石已适配。TACO部分JPEG需EXIF转正，尺寸不符项目前记失败，后续转换处理。
+docs/FCOS_SELFTEST.md列数据需求、当前接口和实际限制；validation/fcos_selftest_20261107/
+含原包哈希、Torch对照、BPU实采探测、下载日志及user_pause.json。用户暂缓要求保持，
+等待其提供标注数据再继续。六类完整模型、量化精度和垃圾定位误差均未验收。
+本轮未发初值/目标/速度/清扫start/录包，底盘禁用保持，未改地图/标定/其他IGO实验或提交推送。
+
+
+
+2026-11-07 21:40 用户决定“保留实验版本，还是使用j6的cpu吧”。已确认板端move_base350976
+实读igo_local_planner/IGOLocalPlannerROS，加载原libigo_local_planner.so，无DNN/HBRT/UCP推理库；
+默认config/conbine_live.json保持igo，生产core.cpp哈希未变，全局CoverageGlobalPlanner保持。
+不需要重启/切换实际导航。停止本轮剩余opt2编译（原910351，SIGTERM/退出143）及自动对照
+compare_remaining（原1241237）；本机相关实验进程已无，板端两个独立实验目录无experiment进程。
+两个HBM、全部源码/编译中间产物/日志/结果保留，清单
+validation/igo_bpu_fused_20261107/cpu_selection_and_retention.json，live/停止证据同目录。
+时间批量版主结果仍CPU24.924/BPU100.756ms；停止前展开版也已完成原始测试及profiling，
+仅补做已有数据的汇总，CPU24.619/BPU129.102ms，独立目录igo_bpu_fused_unrolled_20261107。
+严格零速换向oracle第18组差异仍保留，不据最终控制相同声称完全数值等价。opt2没产出HBM，
+退出143系用户CPU选择后主动停止，不是编译失败根因。README/docs已记录选择，BPU不自动续跑。
+实际Qt/导航/相机及并行Qwen/手机功能未重启、未修改；本轮未发目标/初值/速度/清扫/录包，
+速度发布者实读为空，底盘暂不控制要求保持。未提交推送；本条替代本线程“等待剩余编译/自动对照”。
+
+2026-11-07 21:35 IGO 21步融合已有实测，不再是仅编译等待：时间批量化batch_time在
+21:28:42生成HBM、进程返回0（3914.08秒），21:29 J6M自动流程completed。模型9070496字节，
+SHA256 0bf397114382a4eebe142451dfbeec9f03816259f0aa7f049509e70489ac6b17，单BPU子图、
+模型CPU节点耗时0；核心均8.988ms、工具模型均9.286ms；87对实际优化完整求解中位
+CPU24.924ms/BPU100.756ms，P95 34.518/110.613ms。比旧分步302.746ms改善，但仍慢于CPU，
+未接入生产。33录包快照+8合成×3种子123对可行性/最终控制/复核轨迹全一致；24组随机审计
+运动学约束通过，严格原始oracle第18组近零速换向位置差.035723m仍失败，诊断同零规范通过，
+不放宽阈值或称实车验收。原CPU车体/未知/扫掠/制动及最终double复核保持，core.cpp未改。
+主证据validation/igo_bpu_fused_20261107/，summary、profile、completion_verified及PNG已保存；
+docs/IGO_BPU_FUSED.md已更新。另两个已运行的编译compiled_box64和compiled_box64_opt2保留；
+compare_remaining.py等待它们成功后在独立sibling目录igo_bpu_fused_unrolled_20261107及
+igo_bpu_fused_opt2_20261107跑同样测试，绝不覆盖主报告，状态remaining_comparison_state.json。
+用户询问网络类似情况，已查官方论坛13254（100%后无HBM被杀，作者扩大swap解决）及13596
+（12小时未输出）；不认定同根因、不修改swap/SDK。此次完成判据是HBM+退出码0+J6M加载/推理。
+本轮未启动/重启导航、Qt/相机或发送目标/速度/初值/清扫/录包，未提交推送；其他会话运行状态
+以其最新记录为准，不能覆盖并行手机语音/Qwen开发。用户底盘暂不控制的要求继续。
+
+2026-11-07 用户反馈同Wi-Fi手机网页超时。发现wlan0 .1.117/24与eth1 .1.50/24同网段，
+主表优先eth1导致向同网手机回复走错网口。已通过nmcli device modify在线添加table117的
+192.168.1.0/24->wlan0路由、priority11117 from192.168.1.117 to192.168.1.0/24规则，并保存至
+SR800D-64DDAC-5G连接配置；无网络重连。J6M .10.100经.1.100/wlan0和雷达.1.112/eth1路由
+前后逐项一致，原J6M临时路由仍保留。该规则绑定当前Wi-Fi源IP，DHCP改变后需同步调整。
+本机HTTP18889/可信HTTPS18888均200，板端HTTP访问200；用户先反馈仍超时，随后21:26实读
+192.168.1.235 GET /及两次/phone-ca.crt均200，已告知继续手机安装CA及扫码。手机IP尚未由
+用户确认，不能据此声称安卓HTTPS/麦克风通过。证据validation/mobile_voice_connectivity_20261107/。
+mobile服务1121275和live985794连续，Qt/相机/导航未重启；未发目标、速度、清扫或开启录包，
+未改算法/地图/标定/其他IGO实验，未提交推送。说明docs/MOBILE_VOICE_NAVIGATION.md已更新。
+
+2026-11-07 21:10 用户要求安卓手机发送语音到导航，并选择同局域网免APK网页App。
+已新增手机PWA（src/sweeper_mcp/mobile）、HTTPS网关scripts/mobile_voice_server.py、
+独立上传Whisper worker及启停/证书脚本。手机WebM/Opus/MP4音频在本机解码为16k单声道，
+Whisper medium文字经原/sweeper_ai/submit_text MANUAL入口交给Qwen；不使用云语音，不需要本机麦克风。
+语义解析/AI控制沿用Qt，没有新运动门；手机只可开启原parse开关、发送指令、取消自身AI请求。
+局域网接口用专用连接码（仅此新网络入口），Qt令牌不发手机；HTTPS18888，HTTP18889只发说明/证书。
+证书/私钥/连接码在runtime/mobile_voice（忽略Git），桌面“手机语音导航”有连接说明、CA和二维码；
+当前Wi-Fi入口http://192.168.1.117:18889，先安装CA再扫专用二维码；Android实机待用户同网验证。
+手机只录音后发送，最多30秒；放弃/离开页面丢弃录音，音频临时文件解码后删除，不自动录包；
+离线不缓存重发，重复请求ID不重复提交，转录中取消不提交迟到文本。录音权限由手机浏览器提示。
+已无导航重启地启动autolabor-mobile-voice.service（PartOf现有live），新完整导航也会带起可选子进程；
+python3 scripts/mobile_voice.py start/stop/restart/status用于单独管理，换Wi-Fi后restart更新IP证书和桌面二维码。
+当前原session-20261107_203315-2继续，Qt/四路/雷达/CPU IGO保持，motion/chassis=false、parse=true、
+control=false，未发目标/初值/速度/清扫start，未录包。ASR预热READY、AI查询SUCCEEDED，速度发布者为空。
+6项传输/调度测试通过；Firefox136窄窗口450px无横向溢出，模拟麦克风开始/放弃不上传、SW注册通过。
+已有中文合成录音转WebM经真实LAN HTTPS（CA校验）上传，识别“检查机器人状态和定位状态”，
+Qwen真实查询成功；预热后ASR3.08s、完整18.28s。未预热首段空转录已留证，新增现有方式的静音预热后通过。
+真实手机麦克风/安卓证书安装/桌面入口尚未实测；证据validation/mobile_voice_20261107/，说明
+docs/MOBILE_VOICE_NAVIGATION.md。未改地图、标定、BPU实验或固定current，未提交推送。
+
+2026-11-07 20:37 用户要求本机Qwen 8B替换完整导航语义理解，随后明确固定分类输出供导航使用。
+已复用/home/slam/huawei-mrag-runtime-20261007/models/Qwen3-VL-8B-original-single-r5-local-retry1
+及该目录env（Python3.12/Torch2.3.1/Transformers4.57.6），独立文字推理服务监听127.0.0.1:18886；
+FP16 CUDA，权重未改、不下载、不调用云端、不是J6M BPU推理。Qwen仅输出15个已有工具的
+JSON有序计划，6类任务；原参数验证/区域目录/返回点/授权机制复用，口语移动动词及厘米换算已补齐，
+未指定朝向不填0。结果直接用ROS回执，不再二次LLM自由总结；未知动作/缺信息返回待补充。
+BEV工具改接当前/bev_cleaner/start、cancel、status，按真实round_id监督，PARTIAL/FAILED不续下一步；
+保留轨迹经过与拾取验证的区别。local_qwen为新完整导航默认，原云端客户端仍兼容其他入口。
+新增独立runtime/qwen_devel并接入PYTHONPATH避免导入旧工作区，Qt auto_pose_devel已重新构建，
+按钮改“解析导航指令”。docs/LOCAL_QWEN_NAVIGATION.md、README及配置/验证脚本已更新。
+8条真实Qwen测试全部通过，9.12～16.37s/平均12.07s；真实模型+模拟工具顺序执行成功。
+原回归126项、新接口5项及最终针对性57项通过（部分重叠不累加）。证据validation/qwen_navigation_20261107/；
+初版错误补零朝向及测试仅接受区域名不接受UUID的问题保留原始证据，v2为最终通过结果。
+已重启完整导航session-20261107_203315-2，继续--no-chassis与原8月29日图/IGO。
+Qwen及sweeper_ai随会话运行，当前model ready、Qt会话心跳正常、parse=true/control=false/voice=false，
+文字查询实际SUCCEEDED，连续任务实际PREVIEW且无STEP/无新导航goal；两次14.45/14.56s。
+当前实读定位LOCALIZED（Qt自动匹配入口在会话中被触发），底盘接口仍false，无cmd_vel/cmd_vel_safe发布；
+本次验证只做查询与预览，未启动实车清扫。ASR worker未找到可用物理麦克风，文字输入可用。
+导航/Qt/相机继续运行、无录包；未更改原地图、标定、固定current或其他IGO BPU实验，未提交推送。
+本条更新运行状态，不取代下方另一并行IGO BPU编译实验的记录。
+
+
+2026-11-07 20:30 用户要求21步预测与代价合成一次BPU任务。新增完整展开及时间批量化
+batch_time图，48候选/21步/10结点，单次调用返回全部轨迹和代价；原CPU完整车体/未知/
+制动段检查及最终双精度复核保留，生产core.cpp未改，底盘禁用要求保持。24组1152轨迹
+的三种图布局数学执行逐位一致；原严格双精度oracle有1组曲线零速换向边界超阈值
+（约3.57cm），统一零值规范的诊断oracle全过，不放宽阈值或据此启用实车控制。
+原QEMU完整图编译过慢，已终止两项重复编译留证；私有Box64 v0.4.4编译器运行方式
+已用小代价模型在J6M通过7组验证，未改系统解释器/SDK。完整图compiled_box64(opt0)、
+compiled_box64_opt2、compiled_time仍编译中，尚无本轮HBM或性能结果。
+validation/igo_bpu_fused_20261107/finish_when_ready.py正在等待首个成功HBM，随后在
+独立板端目录/map/conbine_navigation/igo-batch-ttMtdtCt执行24组数值检查及41输入×3种子
+对照、profiling、生成summary；不连接ROS/不发运动命令。pipeline_state.json为实际阶段。
+当前会话session-20261107_175848-2继续CPU IGO、motion/chassis关闭；未重启Qt/相机、
+未发目标/初值/速度/清扫start/录包，未提交推送。说明docs/IGO_BPU_FUSED.md。
+这是进行中记录，不得称21步BPU加速完成或已部署生产导航。
+
+2026-11-07 19:13 用户要求推进 IGO 批量预测/参考代价 BPU 并保留车体约束，随后提供
+Downloads/Heal-main (1).zip。已完成独立板端实验 tools/igo_bpu/batch/，未改生产 core.cpp。
+J6M 原 C++ 与 BPU 分步模型在33录包快照+8合成场景、各3种子上可行性及最终v/omega一致；
+12组起点外廓碰撞立即返回，其余87次完整求解CPU P50 25.42/P95 34.48ms，BPU分步版
+P50 302.75/P95 312.98ms，未提速，未接入生产。48候选单积分步模型实际单BPU子图、模型
+CPU节点0；BPU核心均值1.017ms/工具平均1.205ms，每次完整优化168次提交。F32近零换向
+曾出现偏差，离线预测状态在步间将|v/omega|<1e-7统一为0后12批数值与运动学核对通过；
+初次失败结果保留。完整车体（含前刷）、0.1m原余量、倒车过零、半径1.35m、制动段扫掠
+均沿用原CPU检查，未加生产门控。完整21步融合图/opt2编译未在时限内完成，不能称已加速
+或闭环实车验收；所有本轮编译/测试任务已结束。报告docs/IGO_BPU_BATCH.md，证据
+validation/igo_bpu_batch_20261107/，板端隔离目录/map/conbine_navigation/igo-batch-NyQPuo0c。
+HEAL压缩包版本0.14.0、含FCOS NASH_M/COCO80配置，没有权重/HBM；部分版本说明高于本机。
+仅复用算子统计方法，未安装升级或替换YOLO。19:09只读确认原session-20261107_175848-2/
+live229327 active、IGO已在J6M加载；motion/chassis=false，CAN无占用、速度话题无发布者。
+未重启Qt/相机/导航，未发目标、初值、清扫start或录包；底盘关闭要求继续有效。
+未提交推送，地图/标定/旧包/current保留。本条补充下方早期BPU及IGO等待TF状态。
+
+2026-11-07 18:02 用户要求旧地图自动配位姿，随后明确“新增按钮，按一下自己匹配，
+不按就不匹配”，本条取代此前请用户手动初始化和任何启动自动搜索设想。已增加 Qt 综合页
+地图上方“自动匹配位姿”：启动 IDLE、一次点击一次全图 XY/yaw 搜索、忙时去重、失败不重试，
+手动初值优先。Jetson CPU 做竖向结构 FFT 全图搜索及三维 ICP，完整 map_T_camera_init
+交给 J6M 原定位器继续确认；原全局规划、IGO、地图、标定和连续定位机制不改。几何重复
+场景仍可能歧义，匹配残差不是独立真值误差；不能承诺任意地图外地点均能识别拒绝。
+独立构建 runtime/auto_pose_devel，板端会话 overlay 已加载新定位器；启动脚本无编译产物
+仍兼容原导航。实际新会话 session-20261107_175848-2/live229327，沿用8月29日室内图，
+Qt 已最大化显示新按钮，实际 status=IDLE/busy=false/attempt=0、无 attempt 文件；助手未
+点击真实按钮或发初值，等待用户自行点击。MID360/FAST-LIO正常，定位仍等待初值，IGO
+尚等 map/base TF，不可称路线已验证。--no-chassis 保持，CAN无占用、速度话题无发布者；
+四路相机/BEV/YOLO连续运行，无录包、目标、清扫start或速度。禁止后续自动开启底盘。
+验证：3项搜索几何测试、Qt单击/去重测试及原定位器6项契约通过；私有ROS用实采点云实际
+经过新服务与C++定位器得到LOCALIZED（最终ICP overlap .9800/rmse .1796m，仅算法残差），
+且验证无点击不发初值、无结构数据拒绝、失败不重试、过期请求拒绝、手动初值覆盖。上述
+初值仅在隔离测试中发送，未送真实导航。证据 validation/auto_initial_pose_20261107/ 含
+integration/result.json、final_live_state.json、实际Qt截图；文档 docs/AUTOMATIC_INITIAL_POSE.md。
+未提交推送，原用户改动、固定release/current、地图、标定和录包保留。底盘关闭要求继续有效。
+
+2026-11-07 断电后用户要求继续，并明确 MID360 已接、可启动完整导航查看 IGO，但先不要
+启动底盘控制；确认仍在8月底室内通道场地。已恢复临时Wi-Fi主机路由、板端时钟（约-1.37ms），
+新增本次显式 `conbine_live.sh start --no-chassis`：不挂载USB-CAN，不启动M2驱动/速度网关
+及依赖它的FOD仲裁器，正常不带该参数的启动行为不变。当前session-20261107_172329-2/
+live49395，Qt最大化标题“规划查看 · 底盘接口关闭 · IGO局部规划”，原8月29日静态图READY；
+四路51454/BEV51456/CUDA YOLO51467运行，未另开预览窗口。17:31用户完成连接后已实读
+MID360/scan/FAST-LIO约10Hz、IMU约190Hz。定位仍WAITING_INITIAL_POSE，已请用户在Qt
+按实际位置/朝向设置初始位姿，助手没有猜测或发送初值。IGO参数已选择，但move_base仍在
+等map/base TF，IGO动态服务尚未出现，不能称插件已初始化或路线验证完成。实查CAN无占用、
+无m2_driver/watchdog节点、/cmd_vel与/cmd_vel_safe无发布者；无目标/速度/清扫start/录包。
+当前底盘保持关闭的用户要求持续有效；不要因后续重启或传感器恢复自动开启底盘。
+证据validation/igo_live_no_chassis_20261107/；旧服务 j6m-b-camera-sender/link 和板端receiver
+的开机残留已停止，当前四路采集保持。未改固定release/current、标定、地图或提交推送。
+
+同日BPU进展：本机QEMU+x86 HBDK4.11.11已编译46KB nash-m `igo_cost_probe`，匹配
+UCP/DNN3.15.8的独立常驻接口在J6M跑通，7组数值核对通过（最大相对误差6.62e-7）；profiling
+确认单BPU子图、CPU模型节点0，BPU核处理均值0.236ms、工具任务均值0.323ms；Python接口
+含复制P50 .530/P95 .762ms，同板NumPy参考P50 .056ms。仅平方加权归约，不含IGO预测/碰撞/
+自然梯度，未取得完整IGO加速收益，未接入生产。tools/igo_bpu/及docs/IGO_BPU_PROGRESS.md
+保留编译/运行命令，证据validation/igo_bpu_20261107/cost_board_retry/。原用户BPU加速目标仍
+待继续优化重计算部分，不能把此小算子当完整BPU IGO。最小录包提取已从地下车库自选覆盖1
+第4/5段生成10,335,250字节输入包与33个采集时刻TF/轮速/完整局部地图快照，不含相机/点云/
+控制命令，无ROS发布、原包不变；仅输入接入检查，未完成IGO闭环回放。原包缺action goal
+连续记录，全局线只作固定实验参考；OccupancyGrid有损，后续CPU/BPU应统一解码。
+
+2026-11-07 用户要求信息几何优化 IGO 替换局部规划、保持全局规划并允许倒车；随后明确
+“雷达还没接好，先不测试实车控制，给我看路线及仿真”。已新增 igo_local_planner C++ ROS插件，
+真正对角高斯排名效用自然梯度更新；阿克曼速度/曲率、前进/倒车、过零换向、完整含前刷外廓
+及制动段碰撞检查。coverage_manager 兼容 IGO 动态限速/方向/容差和恢复，原全局规划未改；
+生产展开622参数对比仅局部选择/IGO参数不同，原172状态机测试+新适配测试通过。
+独立构建 runtime/igo_devel；默认config/conbine_live.json已选igo，下次正常完整启动生效，
+其他未选字段配置仍teb，可改回teb回退。本次未重启真实会话：实读仍原TEB，Qt/相机保持；
+未发送真实目标/初值/清扫start/速度或启动录包。J6M已在网络/PID隔离的
+/map/conbine_navigation/igo-sim-20261107_164129跑六项运动学场景及真实move_base+IGO模拟底盘，
+三个ROS目标均SUCCEEDED。板端绕障求解P95 60.62ms/最大62.18ms；空地203个ROS回调P95
+21.55ms/最大24.60ms；都是CPU仿真数据，不是实车控制或定位精度验收。实车仍等待雷达接好。
+文档docs/IGO_LOCAL_PLANNER.md；证据validation/igo_20261107/含PNG路线和HTML交互回放。
+未改固定release/current、传感器标定、原地图或录包；未提交推送。用户的暂不实车控制要求保持。
+
+2026-11-07 用户要求启动双机完整导航。原eth1到192.168.10.100不通；经旧地址
+192.168.1.100及SSH主机密钥确认J6M在线，添加本次临时主机路由恢复双向通信：Jetson
+wlan0到192.168.1.100/32、192.168.10.100/32经192.168.1.100；板端到192.168.10.50/32
+经192.168.1.117 dev eth1。未改持久NM配置、默认路由或工程IP；当前双机走Wi-Fi，
+重启/网络重连后临时路由可能消失。板端2025时钟已同步，实测偏差约-6.95ms。
+已启动session-20261107_155226-2/live31241、四路31206/BEV31208/CUDA YOLO31213，
+沿用8月29日图1311x670/0.1m。Qt已最大化置前，地图READY、四路实时且ZED深度NONE；
+左/右/后ISX在J6M采集，前ZED在Jetson，YOLO与几何BEV在Jetson。底盘反馈/odom收到，
+遥控与车体急停仍true；定位WAITING_INITIAL_POSE，MID360/IMU/scan/Odometry暂无消息。
+只读抓包看到网络MID360返回Error(4)，HMS 0x01160004/0x02100003/0x04010002；随后用户
+明确雷达尚未接入，已停止进一步雷达处理，保持程序等待接入，未修改雷达配置或重启硬件。
+不能称自主导航就绪；未发送初值/目标/非零速度/清扫start，两录制服务inactive/MainPID0。
+证据validation/dual_host_start_20261107/含路由、时钟、原始状态、Qt截图。当前Qt/导航进程/
+四路视觉保持运行；源码、标定和地图不改，未提交推送。本条取代上轮运行状态。
+
+2026-11-02 20:21 用户要求带8月29日静态地图打开Qt。已用原config/conbine_live.json
+启动session-20261102_202113-2（live30696），地图为map_20260829_221335_gimp_cleaned，
+1311×670格、0.1m；板端固定地图校验通过，Qt日志确认纹理/尺寸就绪，实际截图确认显示，
+主Qt已最大化显示。四路29030、BEV29032、CUDA YOLO29037运行，四路帧实时、深度NONE。
+J6M此前时钟为2025年，已通过固定192.168.10.100的持久SSH会话同步到本机，实测偏差约-0.6ms。
+本次启动后尚无MID360/IMU/scan/Odometry或底盘反馈；板端eth1到192.168.1.112两次ping均失败，
+底盘参数未收到、驱动保留零指令。定位WAITING_INITIAL_POSE，chassis_ready/avoidance_ready=false，
+规划参数同步因定位TF未建立仍未完成，不能描述为可导航就绪；未猜测硬件故障或发送初值。
+两录制服务inactive/MainPID0，覆盖IDLE/active=false，未发目标、清扫start或手动速度。
+证据validation/qt_0829_start_20261102_202113/。源码/地图/标定和原数据保持；未提交推送。
+当前Qt/导航/相机保持运行，本条取代下方全部关闭状态，待用户检查雷达和底盘连接/供电。
+
 
 
 

@@ -5637,7 +5637,7 @@ class CoverageManagerStateMachineTest(unittest.TestCase):
                 ), mock.patch.object(
                     COVERAGE_MANAGER.rospy,
                     "get_param",
-                    side_effect=lambda name: parameters[name],
+                    side_effect=lambda name, *default: parameters.get(name, default[0]) if default else parameters[name],
                 ):
             return manager._verify_kinematics_locked()
 

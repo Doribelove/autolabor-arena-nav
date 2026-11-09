@@ -10,7 +10,7 @@ import sys
 import time
 
 root = Path(sys.argv[1]).resolve()
-if root.parent != Path('/map/conbine_navigation') or not root.name.startswith('session-'):
+if root.parent not in (Path('/map/conbine_navigation'), Path('/userdata/conbine_navigation')) or not root.name.startswith('session-'):
     raise RuntimeError('Unexpected session root')
 stopping = False
 def stop(*_):

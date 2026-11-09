@@ -2,6 +2,7 @@
 /devel/
 /install/
 /log/
+/hb_compile.log
 /runtime/
 /config/dual_host.env
 *.bag

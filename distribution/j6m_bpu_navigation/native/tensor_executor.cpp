@@ -6,6 +6,7 @@
 #define J6M_DNN_EXPECTED_VERSION "3.14.5_(4.9.2 HBRT)"
 #endif
 #include "hobot/dnn/hb_dnn.h"
+#include "dequantize_row.h"
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -244,6 +245,16 @@ struct Session {
     for (size_t row = 0; row < count; row += width) {
       int axis_index = 0;
       const char* start = static_cast<const char*>(t.sysMem.virAddr) + offset_at(p, row, &axis_index);
+      if (p.tensorType == HB_DNN_TENSOR_TYPE_S32 && p.quantiType == SCALE &&
+          p.stride[rank - 1] == 4 && p.quantizeAxis != rank - 1) {
+        const int32_t zero = p.scale.zeroPointLen ?
+            p.scale.zeroPointData[p.scale.zeroPointLen == 1 ? 0 : axis_index] : 0;
+        const float scale = p.scale.scaleData[p.scale.scaleLen == 1 ? 0 : axis_index];
+        require(j6m_dequantize_s32_row(reinterpret_cast<const int32_t*>(start),
+                                      values + row, width, zero, scale),
+                "Nonfinite output tensor");
+        continue;
+      }
       for (size_t x = 0; x < width; ++x) {
         const char* source = start + x * p.stride[rank - 1];
         if (p.quantizeAxis == rank - 1) axis_index = x;

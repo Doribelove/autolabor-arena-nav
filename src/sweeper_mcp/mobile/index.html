@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123d3b"><meta name="description" content="用手机语音向 Autolabor 清扫车发送导航指令">
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/app.css">
+  <title>清扫车 · 语音导航</title><script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><div class="brand"><img src="/icon-192.png" alt="" width="42" height="42"><div><small>AUTOLABOR</small><h1>语音导航</h1></div></div><span id="connection" class="badge">正在连接</span></header>
+  <section class="mode"><div><span class="eyebrow">当前模式</span><strong id="mode">等待导航状态</strong></div><p id="modeDetail">连接后可使用手机录音或输入文字。</p></section>
+  <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+  <section class="voice card">
+    <div class="sectionHead"><h2>把任务说给清扫车</h2><span id="timer">最长 30 秒</span></div>
+    <button id="record" class="record" aria-label="开始录音" disabled>
+      <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="15" y="5" width="10" height="20" rx="5"></rect><path d="M10 18v2a10 10 0 0 0 20 0v-2M20 30v6M14 36h12"></path></svg>
+    </button>
+    <strong id="recordLabel">点击开始录音</strong><p id="recordHint">例如：向前走两米，然后清扫周围垃圾</p>
+    <button id="discard" class="textButton" hidden>放弃本次录音</button>
+    <div class="voiceFooter"><span>手机录音 · 本机识别</span><button id="enableParse" class="textButton" hidden>开启语义解析</button></div>
+  </section>
+  <section class="card">
+    <div class="sectionHead"><h2>也可以输入文字</h2><button id="reuse" class="textButton" hidden>编辑识别文字</button></div>
+    <label class="srOnly" for="text">导航指令</label><textarea id="text" maxlength="4000" rows="3" placeholder="查看导航状态，或说出要完成的任务…"></textarea>
+    <button id="sendText" class="primary" disabled>发送指令 <span aria-hidden="true">↗</span></button>
+  </section>
+  <section class="card resultCard" id="resultCard">
+    <div class="sectionHead"><h2>本次指令</h2><span id="phase" class="badge subtle">尚未发送</span></div>
+    <p id="transcript" class="transcript">识别文字和任务步骤会显示在这里。</p>
+    <ol id="plan" class="plan"></ol><p id="result" class="result" aria-live="polite"></p>
+    <button id="cancel" class="cancel" hidden>取消本次 AI 任务</button>
+  </section>
+  <details class="settings"><summary>连接与安装</summary>
+    <p>与机器人连接同一个局域网。首次先安装连接证书，再扫描电脑桌面“手机语音导航”中的二维码。</p>
+    <label for="key">连接码</label><input id="key" type="password" autocomplete="off" placeholder="也可粘贴专用连接链接">
+    <button id="connect" class="secondary">保存并连接</button>
+    <button id="install" class="secondary" hidden>添加到手机桌面</button>
+    <p id="installHint">Chrome 菜单 → 添加到主屏幕或安装应用。</p>
+    <p>是否执行动作沿用 Qt 的 AI 控制开关。手机不直接控制车速；取消按钮只取消本次 AI 任务。</p>
+    <p id="address"></p>
+  </details>
+  <footer>Qwen 理解指令 · 导航系统执行任务</footer>
+</main>
+</body></html>

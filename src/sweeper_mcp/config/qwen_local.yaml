@@ -1,0 +1,26 @@
+# Public configuration. conbine_live copies this to a 0600 session file.
+agent:
+  provider: local_qwen
+  base_url: http://127.0.0.1:18886
+  model: Qwen3-VL-8B-Instruct
+  temperature: 0.0
+  timeout_s: 180.0
+  max_retries: 1
+  max_plan_steps: 8
+  tool_text_limit: 1500
+  region_catalog_limit: 6000
+  nav_wait_timeout: 240.0
+  coverage_wait_timeout: 3600.0
+  visual_wait_timeout: 300.0
+  poll_interval: 0.5
+# Text instructions work without a microphone. Retain the existing local ASR
+# workflow when the installed checkpoints are available on this host.
+asr:
+  enabled: true
+  python: /home/slam/robot_j6m_ws_navigation_20260907/runtime/asr/venv/bin/python3
+  model_dir: /home/slam/robot_j6m_ws_navigation_20260907/runtime/asr/models
+  model: medium
+  device: cuda
+  language: zh
+  input_device: auto
+  vad_backend: webrtc

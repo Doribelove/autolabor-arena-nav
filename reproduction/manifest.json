@@ -133,6 +133,56 @@
       "destination": "runtime/surround_recalibrated_20261101/port2.bin",
       "bytes": 7348,
       "sha256": "7a43d90a3273e91430f551e0de2df6069c667fd2ed3cb3423aa7232060258bf0"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/README.txt",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/README.txt",
+      "bytes": 590,
+      "sha256": "719522da63e2dc57b0e2a67d79ca99c3d0d5994d3b11b06bfd689d324524a7b0"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/bev_detector.json",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/bev_detector.json",
+      "bytes": 71,
+      "sha256": "387f56a58d863106f660ff3e782cfadc1156ec3093d370adfe37ff608deb4989"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/deployment_profile.json",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/deployment_profile.json",
+      "bytes": 4471,
+      "sha256": "c3e23c52bb72dedc6edbbcd4e54fdca59cead39d38180e8da220bd91ffd41fa1"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/fcos_vehicle_e2_nash_m.hbm",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_e2_nash_m.hbm",
+      "bytes": 20775656,
+      "sha256": "fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/fcos_vehicle_epoch02.pt",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_epoch02.pt",
+      "bytes": 38194331,
+      "sha256": "06c44d665c8af4a59d15116fe41530ad63f98b8d1833be36e16056485cdd68d8"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/fcos_vehicle_float.onnx",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/fcos_vehicle_float.onnx",
+      "bytes": 39246989,
+      "sha256": "254652b55ac098a108f4a6cdf1bf4334df293cebdf6ab758bb94acdd84e6e579"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/manifest.json",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/manifest.json",
+      "bytes": 8306,
+      "sha256": "ddaa21aa2b1145d8f6cd8fc475d469c9b560256ce46427572cbe1f952fd091ac"
+    },
+    {
+      "source": "assets/models/fcos_vehicle_epoch02/tensor_executor.so",
+      "destination": "runtime/fcos_goal_20261108/selected_vehicle_best/tensor_executor.so",
+      "bytes": 43408,
+      "sha256": "f28f55288156b95236762dcf6b57c620bf8465b9961295485591bd9f672c1d23"
     }
-  ]
+  ],
+  "updated_date": "2026-11-09",
+  "current_model_snapshot": "assets/models/fcos_vehicle_epoch02/manifest.json"
 }

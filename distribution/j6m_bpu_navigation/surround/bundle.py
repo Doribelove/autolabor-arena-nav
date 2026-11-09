@@ -20,7 +20,7 @@ def build(output, root=ROOT, wheelhouse=None, capture_library=None):
                     if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"]
     for name in ("board_preprocess.py", "native_tensor.py", "production_io.py", "production_ptq.py"):
         sources.append(package / "tools" / name)
-    sources += [package / "production_models.json", package / "native/tensor_executor.cpp",
+    sources += [package / "production_models.json", package / "native/tensor_executor.cpp", package / "native/dequantize_row.h",
                 Path("src/application/autolabor_fod_vision/src/autolabor_fod_vision/two_stage.py"),
                 Path("src/application/autolabor_fod_vision/src/autolabor_fod_vision/__init__.py")]
     config = json.loads((root / package / "surround/config/surround.json").read_text())

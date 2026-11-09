@@ -80,6 +80,7 @@ target_link_libraries(${PROJECT_NAME}_support
 add_library(${PROJECT_NAME}_window STATIC
   src/ros_graph_reconnect.cpp
   src/ai_control.cpp
+  src/auto_initial_pose.cpp
   src/main_window.cpp
   src/surround_integration.cpp
   src/bev_integration.cpp

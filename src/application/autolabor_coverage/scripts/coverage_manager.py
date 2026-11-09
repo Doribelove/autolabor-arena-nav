@@ -1503,7 +1503,7 @@ class CoverageManager:
             )
             import dynamic_reconfigure.client
             teb_client = dynamic_reconfigure.client.Client(
-                "/move_base/TebLocalPlannerROS", timeout=2.0
+                self._local_planner_namespace(), timeout=2.0
             )
             current_teb = teb_client.get_configuration(timeout=2.0)
             previous_teb = {}
@@ -5535,22 +5535,22 @@ class CoverageManager:
             )
         try:
             teb_radius = float(rospy.get_param(
-                "/move_base/TebLocalPlannerROS/min_turning_radius"
+                self._local_planner_namespace() + "/min_turning_radius"
             ))
             teb_wheelbase = float(rospy.get_param(
-                "/move_base/TebLocalPlannerROS/wheelbase"
+                self._local_planner_namespace() + "/wheelbase"
             ))
             proportional = rospy.get_param(
-                "/move_base/TebLocalPlannerROS/use_proportional_saturation"
+                self._local_planner_namespace() + "/use_proportional_saturation"
             )
             angle_command = rospy.get_param(
-                "/move_base/TebLocalPlannerROS/cmd_angle_instead_rotvel"
+                self._local_planner_namespace() + "/cmd_angle_instead_rotvel"
             )
             unknown_is_obstacle = rospy.get_param(
-                "/move_base/TebLocalPlannerROS/treat_unknown_as_obstacle"
+                self._local_planner_namespace() + "/treat_unknown_as_obstacle"
             )
             teb_lookahead = float(rospy.get_param(
-                "/move_base/TebLocalPlannerROS/max_global_plan_lookahead_dist"
+                self._local_planner_namespace() + "/max_global_plan_lookahead_dist"
             ))
             local_costmap_width = float(rospy.get_param(
                 "/move_base/local_costmap/width"
@@ -5611,7 +5611,7 @@ class CoverageManager:
         with self.lock:
             self.kinematics_verified = True
             self.kinematics_detail = (
-                "VCU/Hybrid A*/TEB verified: L={:.3f} m, R={:.2f} m, "
+                "VCU/Hybrid A*/local planner verified: L={:.3f} m, R={:.2f} m, "
                 "steer {:.2f}/{:.2f} deg"
             ).format(
                 wheelbase,
@@ -6257,12 +6257,70 @@ class CoverageManager:
         self._publish_status()
         return cancel_ok, cancel_detail
 
+    @staticmethod
+    def _local_planner_namespace():
+        return rospy.get_param("/move_base/local_planner_namespace",
+                               "/move_base/TebLocalPlannerROS")
+
+    def _set_igo(self, backwards, straight_tracking, hybrid_tracking):
+        """Apply the same task limits/gear to IGO without TEB-only optimizer knobs."""
+        try:
+            import dynamic_reconfigure.client
+            client = dynamic_reconfigure.client.Client(
+                self._local_planner_namespace(), timeout=2.0
+            )
+            current = client.get_configuration(timeout=2.0)
+            keys = ("motion_direction_mode", "max_vel_x", "max_vel_x_backwards",
+                    "max_vel_theta", "acc_lim_x", "acc_lim_theta",
+                    "allow_init_with_backwards_motion", "xy_goal_tolerance",
+                    "yaw_goal_tolerance", "global_plan_overwrite_orientation",
+                    "max_global_plan_lookahead_dist")
+            if self.original_teb is None:
+                self.original_teb = {key: current[key] for key in keys}
+            target = dict(self.original_teb)
+            cusp = hybrid_tracking and bool(getattr(self, "_teb_hybrid_cusp_goal", False))
+            position_tolerance = (0.20 if straight_tracking else (
+                (getattr(self, "_teb_hybrid_goal_position_tolerance", None)
+                 or self.hybrid_cusp_position_tolerance) if cusp else self.entry_position_tolerance))
+            yaw_tolerance = (0.20 if straight_tracking else (
+                self.hybrid_cusp_yaw_tolerance if cusp else self.entry_yaw_tolerance))
+            speed = self.task_max_speed
+            if cusp:
+                speed = min(speed, float(getattr(self, "hybrid_cusp_max_forward_speed", 0.60)))
+            direction = 1 if straight_tracking else 0
+            if hybrid_tracking:
+                direction = -1 if getattr(self, "_teb_hybrid_expected_reverse", False) else 1
+            target.update({
+                "motion_direction_mode": direction,
+                "max_vel_x": speed,
+                "max_vel_x_backwards": 0.0 if straight_tracking else backwards,
+                "max_vel_theta": getattr(self, "task_max_angular_speed", 0.60),
+                "acc_lim_x": getattr(self, "task_linear_accel", 1.00),
+                "acc_lim_theta": getattr(self, "task_angular_accel", 0.50),
+                "allow_init_with_backwards_motion": backwards > 0.0 and not straight_tracking,
+                "xy_goal_tolerance": position_tolerance,
+                "yaw_goal_tolerance": yaw_tolerance,
+                "global_plan_overwrite_orientation": not (hybrid_tracking or straight_tracking),
+            })
+            if hybrid_tracking:
+                target["max_global_plan_lookahead_dist"] = self.hybrid_transit_lookahead_distance
+            applied = client.update_configuration(target)
+            self._verify_teb_navigation_profile(applied, target)
+            return True
+        except Exception as error:
+            rospy.logerr("coverage could not configure IGO: %s", error)
+            return False
+
     def _set_teb(self, backwards, straight_tracking=False,
                  hybrid_tracking=None):
         if hybrid_tracking is None:
             hybrid_tracking = bool(getattr(
                 self, "_teb_hybrid_tracking_requested", backwards > 0.0
             ))
+        if self._local_planner_namespace().endswith("/IGOLocalPlannerROS"):
+            if not math.isfinite(backwards) or backwards < 0.0:
+                return False
+            return self._set_igo(backwards, straight_tracking, hybrid_tracking)
         hybrid_expected_reverse = bool(getattr(
             self, "_teb_hybrid_expected_reverse", False
         ))
@@ -6275,7 +6333,7 @@ class CoverageManager:
         try:
             import dynamic_reconfigure.client
             client = dynamic_reconfigure.client.Client(
-                "/move_base/TebLocalPlannerROS", timeout=2.0
+                self._local_planner_namespace(), timeout=2.0
             )
             if self.original_teb is None:
                 configuration = client.get_configuration(timeout=2.0)
@@ -6527,7 +6585,7 @@ class CoverageManager:
             try:
                 import dynamic_reconfigure.client
                 client = dynamic_reconfigure.client.Client(
-                    "/move_base/TebLocalPlannerROS", timeout=2.0
+                    self._local_planner_namespace(), timeout=2.0
                 )
                 client.update_configuration(configuration)
                 self.original_teb = None

@@ -3,21 +3,156 @@
 目录 `/home/slam/robot_j6m_ws_conbine`，当前分支 `1027`。
 本目录是独立 Git 仓库，两个来源的源码快照和合并记录均在本仓库保存，原目录保留。
 
+[2026-11-09备份及当前模型文件](docs/BACKUP_20261109.md)：包含已部署的六类FCOS权重、ONNX、HBM和匹配BPU绑定，可用`python3 tools/reproduction.py verify`核对。
+
 AI 开发必须遵守 [开发约束](DEVELOPMENT_CONSTRAINTS.md)，不得自行增加影响正常导航的运行限制。
+
+**当前识别配置（2026-11-09）**：前视 ZED 左目 RGB → 六类 FCOS（J6M BPU）→ 地面二维定位 → BEV 标点及逐点清扫。
+左、右、后三路 ISX 只参与环视 BEV 拼接和 Qt 预览，不送入检测模型、不产生清扫目标。
+类别为烟头、纸屑、落叶、碎石、水瓶、行人；行人不作为垃圾。
+现场雨伞误报后，碎石运行阈值已提高到60%；其余类别沿用原各类阈值。
+当前采用实物定向训练第2轮的1280输入 HBM，`config/selftest_fcos.json` 已切换；
+`config/bev_detector.json` 设置 `fcos_selftest_bpu`、`detection_cameras=["front"]`。
+本批104张验证图的原始NV12 BPU五类平均AP50为91.45%，实际JPEG协议分别为100%、99.31%、79.20%、97.72%、84.09%。
+32组保存实车画面的前视单路BPU协议、地面投影及四路预览结构检查通过；尚未启动本轮实车测试。
+用户确认效果足够，停止继续训练和指标优化；旧模型、原识别配置备份均保留。
+权重、ONNX、HBM及当前配置固定在`runtime/fcos_goal_20261108/selected_vehicle_best`，该目录不随源码Git提交。
+完整导航下次正常启动会采用这版；本次未启动Qt、相机、导航或录包。
+完整记录见[本批实物定向训练及部署](docs/FCOS_VEHICLE_TARGET_TRAINING_20261108.md)。
+2026-11-09 11:28已按用户要求关闭完整导航、Qt、BPU识别、BEV和四路采集；模型和碎石60%阈值保留。
+此前实际启动已确认前视六类BPU、四路BEV和Qt视觉页实时更新，约5fps；
+当次雷达/底盘无反馈，定位等待初值，不代表行驶已就绪，未开始清扫或录包。
+J6M的`/map`空间已满，新会话和原样复制的调参文件改放`/userdata/conbine_navigation`，
+ISX采集运行文件原样复制至`/userdata/conbine_camera/surround_recalibrated_20261101`；地图与标定内容不变。
+相机服务由宿主机启动，避开导航隔离环境无法连接用户systemd总线的问题；普通导航不等待视觉就绪。
+下方进展日志为历史记录；日常启动命令见“当前使用说明”。
+
+20:25按用户新提供的已标注实物启动独立定向训练，旧暂停队列不恢复。
+新406张训练图1509框，合并后2045图3965框；本批104张val单独评估，152张test保留。
+首轮本批五类平均AP50从67.59%到91.69%，落叶15.53%→82.46%、碎石44.55%→95.25%。
+纸屑及原公开烟头有下降，第一轮权重保留但未选最终模型，12轮训练继续。
+后续私有J6M量化和双验证集板验已排队，尚未生产切换。
+数据、前后对照及命令见[本批实物定向训练](docs/FCOS_VEHICLE_TARGET_TRAINING_20261108.md)。
+以下19:48暂停及更早训练描述为历史记录。
+
+19:48按用户要求暂停训练及后续自动续训，5个训练/队列服务均已停止；权重和完成的第4轮检查点保留。
+原O1编译继续收尾，不自动恢复训练。当前六类推荐浮点方案为`six_box1280`，
+四个权重路径/SHA及原166图COCO报告固定在`runtime/fcos_goal_20261108/selected_best/manifest.json`。
+以下训练中描述为暂停前历史状态。
+
+896检测器O1任务P95为4.82ms；两模型每图最多复核8个候选时，保存四视图实测7.27组/秒，
+每图BPU任务累计P95为10.81ms。这组完整BPU配方的烟/纸AP50为18.47%/37.08%；
+完整量化精度仍未达目标，当前默认后端保持原COCO80，六类候选仅在私有目录验证。
+精度与延迟对应配方、输入身份和复现命令见[完整BPU链路实测](docs/reports/FCOS_BPU_CASCADE_20261108.md)。
+
+浮点1536＋原复核方案的固定val烟/纸AP50为39.05%/41.82%；
+1280＋GIoU中心辅助＋材质复核方案为37.52%/42.09%，是两套不同配方。
+30轮重新初始化主检测训练已完成14768秒，未胜过原选择；
+v12/v13已分别完成8轮3008/2746秒，均未超过原选择；v14的1280训练已开始，后续v15/v18/v20依次继续。
+数据、各组COCO结果和训练入口见[误报与定位排查](docs/reports/FCOS_DATA_AND_LOCALIZATION_20261108.md)、
+[小目标候选与框误差实验](docs/reports/FCOS_SMALL_CENTER_AUX_20261108.md)。
+
+用户最新要求按六类互斥分类优化：分类头输出烟头、纸屑、落叶、碎石、瓶子、行人六路，
+每个候选取唯一类别，行人保持非垃圾。清理后的训练数据为1614图2428框；
+六类线性首版烟/纸AP50为37.21%/38.17%，非线性残差头按较弱重点类选择600步，结果38.37%/38.51%。
+1280主检测及新六类头均已实际完成nash-m O1编译和J6M固定val板验；
+主模型任务P95 8.08ms，六类头单ROI P95 .775ms，量化精度损失超标，均保持私有、未采用。
+分类头16位对照已完成真实J6M板验，纸/石仍下降7.81/6.93个百分点，未采用；
+带训练后中心辅助分支的18路模型O1继续编译。
+实测数值和输入/转换排查见[新HBM实测与排查](docs/reports/FCOS_QUANTIZATION_DIAGNOSIS_20261108.md)。
+当前候选在93个验证烟头中仅65个框达到IoU .5，重点继续改善候选和小目标框定位，
+原残差框精修选择烟/纸39.24%/38.65%；追加浅层空间特征的配对纸屑下降，未采用。
+另从同一已下载作者包筛出25张地面照片28个原作者烟头框，合并1639图2456框；
+新图四步1280 CUDA检查通过，v20在v18之后续训，原训练和留出版本不改。
+仅在已知正目标上增加六类交叉熵的v21训练已实际开始，使用1639图版本；
+四次真实梯度检查及四步完整训练器集成通过；首轮尚未胜出，继续训练。
+直接在解码端强制六类竞争损失纸屑和行人；原校准版本的64张训练图偏置修正也未改善整体精度，均不采用。
+19:40进展：完整主检测复制共享参数存储的版本已完成166图真实J6M验证，
+烟/纸AP50为32.33%/35.50%，瓶子67.14%；原共享版本分别31.45%/23.24%/34.32%。
+对应原浮点33.68%/34.85%/69.51%，瓶子量化损失仍为2.38个百分点；
+本版O0任务P95为26.99ms，暂不采用，同一已量化模型的O1优化编译继续。
+完整分类塔同O0对照证实存储相关差异，但量化后只复制偏置的试验无效，具体转换环节仍未细分。
+六类ROI模型改用官方默认校准后，真实11111裁剪的纸屑AP50为37.27%、碎石100%，
+纸屑量化损失从8.08降到1.24个百分点，瓶子仍损失3.18个百分点。
+原64个训练裁剪估计的固定均值修正已折入末层六个偏置，重新编译并完成实际11111裁剪J6M验证。
+新HBM全部六类量化损失均小于2个百分点，烟/纸AP50为39.91%/36.82%，瓶子67.17%；
+CNN、池化、六类残差头及补偿均在一个BPU子网，单ROI任务P95为1.013ms。
+这部分使用固定浮点候选框，不能作为完整BPU检测链路成绩。
+另新增1897个来自训练GT匹配候选框的裁剪，共9751个训练裁剪；
+配对1200步头训练未满足其他类别保留要求，不采用。尾部16位实测也未通过。
+v14/v21均完成4轮，尚未超过原保留方案；后续v15/v18/v20队列不变。
+18路中心分支编译继续，解码准备见[中心分支板验准备](docs/reports/FCOS_CENTER_BPU_VALIDATION_20261108.md)。
+原始证据、对应配方和复现命令见[量化排查报告](docs/reports/FCOS_QUANTIZATION_DIAGNOSIS_20261108.md)。
+导航、Qt、相机和录包保持关闭，生产模型选择不变。
+原图对比入口支持五套已测配方，含选中的六类框精修；两张已有val图的十次实际推理与参考一致。
+用户新图片尚未收到，收到后先用于独立测试。
+说明、结果与命令见[六类互斥分类与原图测试](docs/reports/FCOS_SIX_CLASS_REFINER_20261108.md)。
+验收目标见[持续优化目标](docs/FCOS_OPTIMIZATION_GOAL.md)，历史基线及命令见
+[六类 FCOS / J6M BPU](docs/FCOS_SELFTEST.md)。
+
+**本地 Qwen 语义指令（2026-11-07）**：完整导航已接入本机 Qwen3-VL-8B，
+将自然语言归类为查询、相对/地图导航、区域覆盖、BEV垃圾定点清扫和任务控制，
+只输出现有 15 个工具的结构化计划。Qt 的 AI 页使用“解析导航指令”，
+未开启 AI 控制时预览步骤；BEV清扫接入当前 `/bev_cleaner`。
+配置、构建和复现说明见 [本地 Qwen 导航指令](docs/LOCAL_QWEN_NAVIGATION.md)。
+
+**安卓手机语音入口（2026-11-07）**：已增加同一局域网内可安装到手机桌面的网页 App，
+手机录音上传后由本地 Whisper 和 Qwen 处理，执行权限沿用 Qt。
+桌面“手机语音导航”中有连接二维码、证书和说明；可用
+`python3 scripts/mobile_voice.py start` 单独启动，新的完整导航也会自动带起。
+详见 [手机连接、启停及验证记录](docs/MOBILE_VOICE_NAVIGATION.md)。
 
 **另一台电脑复现（2026-11-02）**：从 GitHub 的 `1027` 分支克隆，先看
 [迁移、依赖与启动说明](docs/REPRODUCE_20261102.md)。仓库包含当前源码、YOLO 权重、
 四路标定/采集快照和本次新建地图；ROS/Jetson/J6M 系统依赖及实验录包需另外准备。
-当前导航、Qt、相机和录制均已关闭，下面历史实验记录不代表当前运行状态。
+下面历史实验记录不代表当前运行状态，实际状态用 `bash scripts/conbine_live.sh status` 查看。
 
-## 当前使用说明（2026-11-01）
+**IGO 局部规划（2026-11-07）**：已增加 `igo_local_planner/IGOLocalPlannerROS`，
+全局规划保持原样；支持阿克曼前进、倒车、覆盖任务换向和完整外廓避障。
+默认 `config/conbine_live.json` 已选择 `"local_planner": "igo"`，下次完整启动生效；
+未指定此字段的其他配置继续使用 TEB，改成 `"teb"` 可回退。
+首次需先执行 `bash scripts/validate_igo.sh build`，生成独立的 `runtime/igo_devel`。
+已完成 J6M CPU 离线求解及隔离 ROS 闭环仿真；没有进行实车控制实验。
+断电后已提供不接入底盘的实时传感器/规划查看启动方式，详见下文和
+[算法、验证结果和启动方式](docs/IGO_LOCAL_PLANNER.md)。
+本机生成的 [路线图](validation/igo_20261107/igo_routes.png) 和
+[交互回放](validation/igo_20261107/igo_simulation.html) 可以直接查看；验证目录不随源码提交，
+在其他电脑上按说明重新运行测试生成。
+
+只查看实时雷达、定位、规划和 Qt，明确不启动底盘接口时使用：
+
+```bash
+bash scripts/bev_perception.sh start
+bash scripts/conbine_live.sh start --no-chassis
+```
+
+此参数仅作用于本次启动：不打开 USB-CAN，不启动 M2 驱动、速度下发网关和需要该网关的
+FOD 仲裁器；Qt 标题显示“规划查看 · 底盘接口关闭”。原普通启动方式保持不变。
+已有会话需先 `bash scripts/conbine_live.sh stop` 再切换模式。有地图模式仍需真实雷达数据和
+正确初始位姿，缺少 TF 时 `move_base` 会等待，设置了 IGO 参数不等于插件已经初始化。
+底盘关闭时没有轮速 `/odom`，因此该模式用于静止规划查看，不能当成实车闭环控制验证。
+当前 BPU 算子和录包输入验证的实际进展见 [IGO BPU 进展](docs/IGO_BPU_PROGRESS.md)；
+2026-11-07 用户已确定实际导航继续使用 **J6M CPU IGO**；BPU 实验代码、HBM 和结果保留，
+剩余实验编译与自动对照已停止，不随正常导航启动。
+生产 IGO 仍使用 CPU，没有将小算子测试当成完整规划加速。
+批量预测与参考线代价的独立实验、完整车体约束和复现入口见
+[IGO BPU 批处理实验](docs/IGO_BPU_BATCH.md)。该实验不发布实车控制命令。
+21 步合成一次模型调用的独立尝试及数值边界说明见
+[IGO BPU 融合实验](docs/IGO_BPU_FUSED.md)。
+
+**旧地图自动配位姿**：综合页地图上方新增“自动匹配位姿”按钮，点击后搜索一次当前位置和
+朝向；不点击不匹配，失败不自动重试，也不发送运动命令。匹配不可靠时保留原定位，手动初值
+功能仍可用。首次构建 `bash scripts/build_auto_initial_pose.sh`，再重启 Qt/导航加载。
+详见 [按钮逻辑、接口与验证](docs/AUTOMATIC_INITIAL_POSE.md)。
+
+## 当前使用说明（2026-11-09）
 
 日常实验使用本节命令，均在 **Jetson 主机的 `slam` 用户桌面终端**执行。
-当前组合为 **四路相机 → YOLO11-GAM / best6.pt（Jetson CUDA）→ 地面二维定位与BEV → 导航逐点清扫**。
-前视使用ZED左目RGB，左/右/后使用ISX；ZED深度关闭，后视白色车体区域已排除识别。
-HEAL/BPU特征BEV保留为研发试验，当前垃圾清扫使用YOLO。
+当前组合为 **四路相机拼接BEV＋仅前视六类FCOS识别（J6M BPU）→ 地面二维定位 → 导航逐点清扫**。
+前视使用ZED左目RGB，左/右/后使用ISX；ZED深度关闭。Qt保留四路画面，仅前视带识别框。
+HEAL特征BEV保留为研发试验；当前使用几何BEV和已部署的单个六类FCOS HBM。
 
-### 1. 启动完整程序：Qt、导航、相机、YOLO、清扫节点
+### 1. 启动完整程序：Qt、导航、相机、BPU识别、清扫节点
 
 连接J6M、MID360、底盘USB适配器和四路相机后，在本机执行：
 
@@ -27,8 +162,8 @@ cd /home/slam/robot_j6m_ws_conbine
 # 结束可能残留的“仅相机显示Qt”，避免重复占用识别接口。
 bash scripts/camera_surround.sh stop
 
-# 在宿主机后台启动四路采集、BEV和YOLO，不弹出独立相机窗口。
-BEV_DETECTOR_BACKEND=cuda bash scripts/bev_perception.sh start
+# 在后台启动四路采集、BEV和前视BPU识别，不弹出独立相机窗口。
+bash scripts/bev_perception.sh start
 
 # 启动真实导航、底盘接口、主Qt和新版BEV清扫节点。
 bash scripts/conbine.sh live-start
@@ -51,7 +186,7 @@ Jetson地址为 `192.168.10.50`，J6M为 `192.168.10.100`，真实ROS master为
 当前自选区域入口使用同一张地下车库地图，不加载固定的66.9%路线：
 
 ```bash
-BEV_DETECTOR_BACKEND=cuda bash scripts/bev_perception.sh start
+bash scripts/bev_perception.sh start
 bash scripts/conbine_live.sh start --config config/garage_manual_coverage.json
 bash scripts/record_cleaning_experiment.sh start 新的自选覆盖实验名称
 ```
@@ -75,7 +210,7 @@ bash scripts/record_cleaning_experiment.sh start 新的自选覆盖实验名称
 下次启动并加载预览：
 
 ```bash
-BEV_DETECTOR_BACKEND=cuda bash scripts/bev_perception.sh start
+bash scripts/bev_perception.sh start
 bash scripts/conbine_live.sh start --config config/garage_navigation1.json
 bash scripts/record_cleaning_experiment.sh start 新实验名称
 bash scripts/garage_coverage_button.sh start
@@ -141,7 +276,7 @@ bash scripts/online_coverage.sh stop-recording
 
 1. 等待地图加载，点击 **“② 设置初始位姿”**，按车辆真实位置与车头方向在地图上拖动。
    每次完整重启后重新设置，等待定位状态变为 `LOCALIZED`。
-2. 在 **“视觉”** 页查看前、左、右、后四路识别画面和融合BEV结果，确认待扫垃圾被识别。
+2. 在 **“视觉”** 页查看前视识别框、左/右/后三路预览和融合BEV结果，确认前方待扫垃圾被识别。
    红色后视遮罩是车体排除区域。
 3. 打开 **“BEV 视野清扫”** 页，确认目标已定位，点击 **“开始视野清扫”**。
    做两件垃圾实验时，开始前确认两件都已进入目标列表。
@@ -192,7 +327,7 @@ bash scripts/bev_perception.sh stop
 bash scripts/camera_bev.sh stop
 bash scripts/four_camera_view.sh stop
 
-BEV_DETECTOR_BACKEND=cuda bash scripts/bev_perception.sh start
+bash scripts/bev_perception.sh start
 bash scripts/conbine.sh live-start
 ```
 
@@ -360,7 +495,8 @@ bash rosbags/清扫2/回放局部建图.sh verify
 | 导航地图与主机配置 | [conbine_live.json](config/conbine_live.json)：固定原8月29日地图、单MID360。 |
 
 检测器环境变量只在新进程启动时生效，不能对已运行的服务通过再次 `start` 热切换模型。
-当前默认YOLO输入640、置信度0.25，四路原图分别识别后做地面投影和跨相机去重。
+当前默认FCOS输入1280，仅前视识别后做地面投影；六类阈值见`config/selftest_fcos.json`。
+识别相机由`config/bev_detector.json`的`detection_cameras`指定，当前只包含`front`；四路BEV配置不变。
 详见[四路视觉与后视排除](docs/VISION_FOUR_VIEWS_MASK_20261101.txt)、
 [距车体边缘5m设置](docs/BEV_EDGE_RANGE_20261101.txt)、
 [漏检目标记忆](docs/BEV_TASK_MEMORY_20261101.txt)及

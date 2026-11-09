@@ -1,0 +1,146 @@
+{
+  "schema": "conbine.selftest.fcos.v1",
+  "task": "2026挑战杯自测规程3.8垃圾识别",
+  "required_classes": [
+    "cigarette",
+    "paper",
+    "leaf",
+    "stone",
+    "bottle",
+    "person"
+  ],
+  "trash_classes": [
+    "cigarette",
+    "paper",
+    "leaf",
+    "stone",
+    "bottle"
+  ],
+  "non_trash_classes": [
+    "person"
+  ],
+  "minimum_recognized_classes": 3,
+  "active_model": "trained_selftest6",
+  "active_classes": {
+    "0": "cigarette",
+    "1": "paper",
+    "2": "leaf",
+    "3": "stone",
+    "4": "bottle",
+    "5": "person"
+  },
+  "cleaning_classes": [
+    "cigarette",
+    "paper",
+    "leaf",
+    "stone",
+    "bottle"
+  ],
+  "confidence": 0.4,
+  "class_score_threshold": 0.05,
+  "nms_iou": 0.6,
+  "training_required": [],
+  "class_note": "Six learned classes from the pinned float checkpoint; person is never cleaning trash.",
+  "deployment_stage": "vehicle_target_bpu_validated_on_saved_inputs",
+  "deployment": {
+    "model": "/userdata/conbine_navigation/models/fcos_vehicle/fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a/model.hbm",
+    "model_sha256": "fefcced06d575f0a9539b2632e47e8519c4b616a41175c9420c92e0ec67b626a",
+    "model_name": "fcos_selftest6",
+    "library": "/map/conbine_navigation/fcos-binding-qZs7nf9Y/tensor_executor.so",
+    "library_sha256": "f28f55288156b95236762dcf6b57c620bf8465b9961295485591bd9f672c1d23",
+    "runtime_library_path": "/map/conbine_navigation/fcos-binding-qZs7nf9Y/lib",
+    "architecture": "official",
+    "strides": [
+      8,
+      16,
+      32,
+      64,
+      128
+    ],
+    "input_size": 1280,
+    "preprocess_workers": 4,
+    "float_input_contract": "normalized_yuv444",
+    "compiler_preprocessing": {
+      "mean": 128.0,
+      "scale": 0.0078125
+    },
+    "checkpoint_sha256": "06c44d665c8af4a59d15116fe41530ad63f98b8d1833be36e16056485cdd68d8"
+  },
+  "class_confidence_thresholds": {
+    "cigarette": 0.5677410960197449,
+    "paper": 0.6082130074501038,
+    "leaf": 0.4579240381717682,
+    "stone": 0.6,
+    "bottle": 0.39562660455703735,
+    "person": 0.5126294493675232
+  },
+  "threshold_selection": {
+    "source": "Actual JPEG94 BPU validation protocol; person uses original public validation",
+    "vehicle_report_sha256": "5af45d5e5853fcf61451eda8f37f653d98e5cf1f39d59181693691fb55fd26fb",
+    "public_report_sha256": "51f3fc4610675ffc1c9ed27ece9685b89a69c0b96274ebe1da3b25221b9c6d01",
+    "operating_points": {
+      "cigarette": {
+        "threshold": 0.5677410960197449,
+        "tp": 100,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "paper": {
+        "threshold": 0.6082130074501038,
+        "tp": 12,
+        "fp": 1,
+        "precision": 0.9230769230769231,
+        "recall": 1.0
+      },
+      "leaf": {
+        "threshold": 0.4579240381717682,
+        "tp": 186,
+        "fp": 27,
+        "precision": 0.8732394366197183,
+        "recall": 0.7530364372469636
+      },
+      "stone": {
+        "threshold": 0.3158809244632721,
+        "tp": 9,
+        "fp": 1,
+        "precision": 0.9,
+        "recall": 1.0
+      },
+      "bottle": {
+        "threshold": 0.39562660455703735,
+        "tp": 23,
+        "fp": 3,
+        "precision": 0.8846153846153846,
+        "recall": 0.7931034482758621
+      },
+      "person": {
+        "threshold": 0.5126294493675232,
+        "tp": 78,
+        "fp": 3,
+        "precision": 0.9629629629629629,
+        "recall": 1.0
+      }
+    },
+    "final_test_used": false,
+    "fallback_rule": "Validation bestF1 only if no P85/R75 operating point; actual point values retained"
+  },
+  "user_acceptance": {
+    "quote": "效果足够了,足够好了",
+    "mode": "Keep current measured version; do not continue numerical optimization",
+    "previous_numeric_targets_are_not_claimed_met": true
+  },
+  "runtime_threshold_adjustments": [
+    {
+      "at": "2026-11-09T11:08:02.383068+08:00",
+      "requested_by_user": "识别框有点敏感,把雨伞也识别进去了,可以适当增大阈值",
+      "class": "stone",
+      "before": 0.3158809244632721,
+      "after": 0.6,
+      "reason": "Live umbrella misclassified as stone at about0.47-0.52 confidence; increase the stone display/observation threshold. Model weights unchanged.",
+      "source": "live_scene_manual_adjustment",
+      "previous_profile_backup": "/home/slam/robot_j6m_ws_conbine/validation/bpu6_threshold_20261109_110802/selftest_fcos.before.json",
+      "new_validation_precision_recall_measured": false
+    }
+  ]
+}

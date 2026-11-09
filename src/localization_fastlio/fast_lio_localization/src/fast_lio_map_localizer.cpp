@@ -149,6 +149,9 @@ public:
                                      &FastLioMapLocalizer::odomCallback, this);
     initial_pose_subscriber_ = nh_.subscribe(
         initial_pose_topic_, 2, &FastLioMapLocalizer::initialPoseCallback, this);
+    automatic_transform_subscriber_ = nh_.subscribe(
+        "/fast_lio/automatic_initial_transform", 1,
+        &FastLioMapLocalizer::automaticTransformCallback, this);
 
     registration_timer_ = nh_.createTimer(
         ros::Duration(1.0 / registration_frequency_),
@@ -164,6 +167,53 @@ public:
   }
 
 private:
+  void automaticTransformCallback(const geometry_msgs::TransformStampedConstPtr& message)
+  {
+    // The global initializer estimates map_T_camera_init, including roll,
+    // pitch and height. Do not reinterpret it as the manual 2-D base pose.
+    if (normalizedFrame(message->header.frame_id) != map_frame_ ||
+        normalizedFrame(message->child_frame_id) != odom_frame_)
+    {
+      ROS_WARN("automatic initial transform frame mismatch");
+      return;
+    }
+    try
+    {
+      geometry_msgs::Pose pose;
+      pose.position.x = message->transform.translation.x;
+      pose.position.y = message->transform.translation.y;
+      pose.position.z = message->transform.translation.z;
+      pose.orientation = message->transform.rotation;
+      const Matrix seed = poseMatrix(pose);
+      if (!finiteMatrix(seed))
+        throw std::runtime_error("non-finite automatic transform");
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const ros::Time now = ros::Time::now();
+        // A global search is explicitly requested by the Qt button. The
+        // initializer discards a result if a manual seed arrives during it.
+        if (!latest_scan_ || !latest_odom_ ||
+            !receiptIsFresh(now, message->header.stamp, data_timeout_) ||
+            !receiptIsFresh(now, latest_scan_received_, data_timeout_) ||
+            !receiptIsFresh(now, latest_odom_received_, data_timeout_))
+          return;
+        map_to_odom_ = seed;
+        initial_pose_received_ = true;
+        ever_localized_ = false;
+        state_ = "ALIGNING";
+        good_matches_ = bad_matches_ = 0;
+        last_success_ = ros::Time(0);
+        ++seed_generation_;
+      }
+      ROS_INFO("Automatic global initial transform accepted; refining with the existing local ICP");
+      publishStatus();
+    }
+    catch (const std::exception& error)
+    {
+      ROS_WARN_STREAM("Invalid automatic initial transform: " << error.what());
+    }
+  }
+
   void loadParameters()
   {
     private_nh_.param<std::string>("map_file", map_file_, std::string());
@@ -725,6 +775,7 @@ private:
   ros::Subscriber scan_subscriber_;
   ros::Subscriber odom_subscriber_;
   ros::Subscriber initial_pose_subscriber_;
+  ros::Subscriber automatic_transform_subscriber_;
   ros::Publisher status_publisher_;
   ros::Publisher localization_publisher_;
   ros::Publisher prior_map_publisher_;

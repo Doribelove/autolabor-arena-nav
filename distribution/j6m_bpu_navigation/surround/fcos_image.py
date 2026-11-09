@@ -1,4 +1,4 @@
-"""RGB-only adapter for the already installed FCOS 896 NV12 HBM.
+"""RGB-only adapter for square FCOS NV12 models; default896 stays compatible.
 
 Keep the existing lab resize/pad and decoder conventions. Their numerical
 equivalence to the HEAL training pipeline has not been independently verified.
@@ -19,15 +19,17 @@ CLASS_NAMES = (
     'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush')
 
 
-def prepare_rgb(image):
+def prepare_rgb(image, input_size=896):
     """Aspect-preserving top-left RGB padding; return NV12 and exact XY scales."""
     height, width = image.shape[:2]
-    scale = min(896 / width, 896 / height)
+    if type(input_size)is not int or input_size<=0 or input_size%128:
+        raise ValueError('Expected an FCOS square input divisible by128')
+    scale = min(input_size / width, input_size / height)
     tw, th = max(1, round(width*scale)), max(1, round(height*scale))
-    padded = np.zeros((896, 896, 3), np.uint8)
+    padded = np.zeros((input_size, input_size, 3), np.uint8)
     padded[:th, :tw] = cv2.resize(image, (tw, th), interpolation=cv2.INTER_LINEAR)
     i420 = cv2.cvtColor(padded, cv2.COLOR_BGR2YUV_I420).reshape(-1)
-    count = 896*896
+    count = input_size*input_size
     nv12 = np.empty(count*3//2, np.uint8)
     nv12[:count] = i420[:count]
     nv12[count::2] = i420[count:count*5//4]

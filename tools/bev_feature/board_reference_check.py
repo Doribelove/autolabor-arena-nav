@@ -40,6 +40,7 @@ def main():
         "(p/'points.bin').write_bytes(bytes(655360))"])
     if a.native:
         upload(ROOT/'distribution/j6m_bpu_navigation/native/tensor_executor.cpp','tensor_executor.cpp')
+        upload(ROOT/'distribution/j6m_bpu_navigation/native/dequantize_row.h','dequantize_row.h')
         upload(ROOT/'tools/bev_feature/native_reference.cpp','native_reference.cpp')
         sysroot = '/map/autolabor_runtime/rootfs'
         remote(['mkdir','-p',b+'/compiler_lib'])

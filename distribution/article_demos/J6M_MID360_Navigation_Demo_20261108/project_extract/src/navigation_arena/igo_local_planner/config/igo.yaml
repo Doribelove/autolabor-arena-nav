@@ -1,0 +1,16 @@
+IGOLocalPlannerROS:
+  # Shared limits are inherited from the resolved existing navigation profile
+  # by the ROS wrapper; the GUI/coverage uses this namespace for live updates.
+  samples: 48
+  iterations: 4
+  knots: 10
+  horizon: 4.0
+  mean_rate: 0.65
+  variance_rate: 0.25
+  elite_fraction: 0.25
+  path_weight: 5.0
+  heading_weight: 1.0
+  obstacle_weight: 5.0
+  progress_weight: 5.0
+  allow_init_with_backwards_motion: true
+  treat_unknown_as_obstacle: true

@@ -43,7 +43,16 @@ An initial pose is accepted only while both scan and odometry receipts are
 fresh, and two consecutive quality-approved ICP matches are required before
 the state becomes `LOCALIZED`.
 
-This remains rough-initial-pose localization, like the referenced upstream
-implementation. It is an experimental, explicit `--map-set` opt-in and is not
-descriptor-based kidnapped-robot global search. Map-free FAST-LIO remains the
-default runtime.
+The manual `/initialpose` interface retains its rough 2-D base-pose semantics.
+The combined Qt launcher also provides a **button-triggered** global initializer:
+`scripts/automatic_initial_pose.py` waits for `/fast_lio/auto_initialize` (Trigger),
+then runs geometric correlation and multi-candidate 3-D registration once.
+It does not search on startup or retry a failed request automatically. Ambiguous
+or weak matches do not publish a new seed; manual initialization during a search
+takes precedence. The initializer sends a full map-to-camera_init transform on
+`/fast_lio/automatic_initial_transform`; this C++ localizer remains the sole TF
+publisher and applies its existing continuous registration checks.
+
+See the workspace `docs/AUTOMATIC_INITIAL_POSE.md` for the Qt button, algorithm,
+limitations and isolated validation. This is finite-candidate geometric search,
+not descriptor-based kidnapped-robot recovery with a global-optimality guarantee.
