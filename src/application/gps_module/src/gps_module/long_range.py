@@ -39,7 +39,13 @@ def gps_to_xy(latitude, longitude, origin_latitude, origin_longitude):
         origin_latitude, origin_longitude
     )
     d_lat = math.radians(latitude - origin_latitude)
-    d_lon = math.radians(longitude - origin_longitude)
+    longitude_delta = longitude - origin_longitude
+    # Adjacent points can straddle +180/-180; keep the shorter east/west arc.
+    if longitude_delta > 180.0:
+        longitude_delta -= 360.0
+    elif longitude_delta < -180.0:
+        longitude_delta += 360.0
+    d_lon = math.radians(longitude_delta)
     reference_latitude = math.radians(origin_latitude)
     x = EARTH_RADIUS_M * d_lon * math.cos(reference_latitude)
     y = EARTH_RADIUS_M * d_lat

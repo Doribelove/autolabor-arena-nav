@@ -131,7 +131,13 @@ def parse_uniheadinga(line):
 def gps_to_xy(lat, lon, origin_lat, origin_lon):
     radius = 6378137.0
     d_lat = math.radians(lat - origin_lat)
-    d_lon = math.radians(lon - origin_lon)
+    longitude_delta = lon - origin_lon
+    # Adjacent points can straddle +180/-180; keep the shorter east/west arc.
+    if longitude_delta > 180.0:
+        longitude_delta -= 360.0
+    elif longitude_delta < -180.0:
+        longitude_delta += 360.0
+    d_lon = math.radians(longitude_delta)
     ref_lat = math.radians(origin_lat)
     x = radius * d_lon * math.cos(ref_lat)
     y = radius * d_lat
