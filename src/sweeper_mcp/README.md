@@ -148,6 +148,7 @@ NVIDIA；这些文件的修改只需要本机构建，不需要 `deploy_j6m.sh` 
 
 ```bash
 python3 scripts/test_mcp_protocol.py
+python3 scripts/test_mcp_transport.py
 python3 scripts/test_agent_planning.py
 python3 scripts/test_asr_authorization.py
 python3 scripts/test_ros_backend_goal_ownership.py

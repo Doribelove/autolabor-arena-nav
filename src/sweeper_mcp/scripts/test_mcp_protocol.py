@@ -181,7 +181,7 @@ def test_mcp_child_receives_only_its_narrow_control_capability():
         " r=json.loads(line); keys=['DEEPSEEK_API_KEY',"
         "'SWEEPER_AI_SESSION_TOKEN','SWEEPER_ASR_CAPABILITY',"
         "'SWEEPER_MCP_CONTROL_TOKEN']; "
-        "print(json.dumps({'id':r['id'],'result':{k:os.environ.get(k) "
+        "print(json.dumps({'jsonrpc':'2.0','id':r['id'],'result':{k:os.environ.get(k) "
         "for k in keys}}),flush=True)\n"
     )
     env = dict(os.environ)

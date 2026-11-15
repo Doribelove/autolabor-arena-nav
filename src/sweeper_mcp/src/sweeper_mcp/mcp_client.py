@@ -14,7 +14,7 @@ import threading
 
 
 class MCPClientError(Exception):
-    """协议层错误（对应 JSON-RPC error 对象）。"""
+    """JSON-RPC 协议错误或 MCP 传输层错误。"""
 
     def __init__(self, code, message, data=None):
         super().__init__("%s (code=%s)" % (message, code))
@@ -70,50 +70,111 @@ class MCPClient:
         )
         self._next_id = 0
         self._lock = threading.Lock()
+        self._write_lock = threading.Lock()
+        self._close_lock = threading.Lock()
+        self._transport_error = None
+        self._closed = False
         self._pending = {}
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
 
-    def _read_loop(self):
-        for line in self._proc.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                msg = json.loads(line)
-            except ValueError:
-                continue
-            rid = msg.get("id")
-            with self._lock:
-                entry = self._pending.get(rid) if rid is not None else None
-            if entry is None:
-                continue
-            entry["msg"] = msg
+    def _fail_transport_locked(self, message):
+        if self._transport_error is None:
+            self._transport_error = message
+        for entry in self._pending.values():
+            entry["error"] = self._transport_error
             entry["event"].set()
+        self._pending.clear()
 
-    def request(self, method, params=None, timeout=30.0):
+    def _fail_transport(self, message):
         with self._lock:
-            self._next_id += 1
-            rid = self._next_id
-            entry = {"msg": None, "event": threading.Event()}
-            self._pending[rid] = entry
-            req = {"jsonrpc": "2.0", "id": rid, "method": method}
-            if params is not None:
-                req["params"] = params
-            line = json.dumps(req, ensure_ascii=False) + "\n"
+            self._fail_transport_locked(message)
+
+    def _check_open_locked(self):
+        if self._transport_error is None and self._proc.poll() is not None:
+            self._fail_transport_locked("MCP server 已退出")
+        if self._transport_error is not None:
+            raise MCPClientError(-32000, self._transport_error)
+
+    def _read_loop(self):
+        error = "MCP server 输出已关闭"
+        try:
+            for line in self._proc.stdout:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(msg, dict):
+                    continue
+                rid = msg.get("id")
+                # Our request IDs are integers.  In particular, bool IDs must
+                # not alias 1/0, and list/dict IDs cannot be dictionary keys.
+                if type(rid) is not int:
+                    continue
+                with self._lock:
+                    entry = self._pending.pop(rid, None)
+                    if entry is None:
+                        continue
+                    rpc_error = msg.get("error")
+                    invalid = (msg.get("jsonrpc") != "2.0" or
+                               (("result" in msg) == ("error" in msg)))
+                    if "error" in msg:
+                        invalid = invalid or not isinstance(rpc_error, dict)
+                        if isinstance(rpc_error, dict):
+                            invalid = invalid or (
+                                type(rpc_error.get("code")) is not int or
+                                not isinstance(rpc_error.get("message"), str))
+                    if invalid:
+                        msg = {"error": {"code": -32600,
+                                         "message": "无效 MCP server 响应"}}
+                    entry["msg"] = msg
+                    entry["event"].set()
+        except Exception as exc:
+            error = "读取 MCP server 失败: %s" % exc
+        finally:
+            self._fail_transport(error)
+            self._proc.stdout.close()
+
+    def _write(self, line):
+        # Keep blocking pipe I/O outside the state lock so close/EOF can wake
+        # waiters even while a different caller is writing a request.
+        with self._write_lock:
+            with self._lock:
+                self._check_open_locked()
             try:
                 self._proc.stdin.write(line)
                 self._proc.stdin.flush()
             except Exception as exc:
-                self._pending.pop(rid, None)
-                raise MCPClientError(-32000, "写入 MCP server 失败: %s" % exc)
+                self._fail_transport("写入 MCP server 失败: %s" % exc)
+                with self._lock:
+                    self._check_open_locked()
 
-        if not entry["event"].wait(timeout):
-            self._pending.pop(rid, None)
-            raise MCPClientError(-32000, "请求超时: %s" % method)
+    def request(self, method, params=None, timeout=30.0):
+        with self._lock:
+            self._check_open_locked()
+            self._next_id += 1
+            rid = self._next_id
+            req = {"jsonrpc": "2.0", "id": rid, "method": method}
+            if params is not None:
+                req["params"] = params
+            line = json.dumps(req, ensure_ascii=False) + "\n"
+            entry = {"msg": None, "error": None, "event": threading.Event()}
+            self._pending[rid] = entry
+        self._write(line)
+
+        entry["event"].wait(timeout)
         with self._lock:
             self._pending.pop(rid, None)
-        msg = entry["msg"]
+            # A response/disconnect may win the lock just after wait expires.
+            # Resolve completion and timeout under the same lock as delivery.
+            if entry["error"] is not None:
+                raise MCPClientError(-32000, entry["error"])
+            msg = entry["msg"]
+            if msg is None:
+                raise MCPClientError(-32000, "请求超时: %s" % method)
         if "error" in msg:
             err = msg["error"]
             raise MCPClientError(err.get("code"), err.get("message", ""), err.get("data"))
@@ -135,13 +196,7 @@ class MCPClient:
         if params is not None:
             request["params"] = params
         line = json.dumps(request, ensure_ascii=False) + "\n"
-        with self._lock:
-            try:
-                self._proc.stdin.write(line)
-                self._proc.stdin.flush()
-            except Exception as exc:
-                raise MCPClientError(
-                    -32000, "写入 MCP server 通知失败: %s" % exc)
+        self._write(line)
 
     def list_tools(self):
         """返回 tools/list 结果（{tools:[...]}）。"""
@@ -158,18 +213,28 @@ class MCPClient:
         return {"text": text, "is_error": bool(res.get("isError", False))}
 
     def close(self):
-        try:
-            self._proc.stdin.close()
-        except Exception:
-            pass
-        try:
-            self._proc.terminate()
-            self._proc.wait(timeout=5)
-        except Exception:
+        self._fail_transport("MCP client 已关闭")
+        with self._close_lock:
+            if self._closed:
+                return
+            self._closed = True
+            # Terminate before closing stdin: a writer may be blocked on a full
+            # pipe, and closing its buffered stream would wait for that writer.
             try:
-                self._proc.kill()
+                if self._proc.poll() is None:
+                    self._proc.terminate()
+                self._proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self._proc.kill()
+                    self._proc.wait(timeout=5)
+                except Exception:
+                    pass
+            try:
+                self._proc.stdin.close()
             except Exception:
                 pass
+            self._reader.join(timeout=1)
 
     def __enter__(self):
         return self
