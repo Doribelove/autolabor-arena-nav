@@ -144,11 +144,39 @@ roslaunch sweeper_mcp ai_control.launch
 只在内存中模拟工具结果，不会连接或控制车辆。ASR、Qt、AI 节点和 MCP 客户端全部运行在
 NVIDIA；这些文件的修改只需要本机构建，不需要 `deploy_j6m.sh` 或切换 J6M release。
 
+## MCP 客户端工具结果
+
+`MCPClient.call_tool()` 返回 `{"text": str, "is_error": bool}`。
+按照 [MCP 2025-06-18 工具结果规范](https://modelcontextprotocol.io/specification/2025-06-18/server/tools#tool-result)，
+`content` 可以包含多个不同类型的内容块。客户端按原顺序提取所有顶层 `type: "text"`
+块，用一个换行符连接，保留每块原有的空白。单块文本原样返回；图片、音频、资源链接及
+嵌入资源不进入 `text`，也不会遮住后续文本。没有文本块时 `text` 为空字符串。
+
+工具执行错误仍通过 `is_error: true` 返回，并保留全部诊断文本；JSON-RPC 错误和格式
+错误的工具结果抛出 `MCPClientError`。`structuredContent` 不替代文本。当前内置服务器
+每次返回一个文本块，因此现有状态 JSON 和 Agent 解码方式保持一致；需要整体 JSON 的
+调用方应要求服务端返回一个完整 JSON 文本，而非多份 JSON 或附加说明的拼接结果。
+
+在本包目录中可以用 mock 后端读取结果：
+
+```bash
+PYTHONPATH=src python3 - <<'PY'
+from sweeper_mcp.mcp_client import MCPClient
+
+with MCPClient(server_env_backend="mock") as client:
+    client.initialize()
+    result = client.call_tool("get_robot_status")
+    print(result["text"])
+    print("is_error:", result["is_error"])
+PY
+```
+
 ## 离线验证
 
 ```bash
 python3 scripts/test_mcp_protocol.py
 python3 scripts/test_mcp_transport.py
+python3 scripts/test_mcp_tool_results.py
 python3 scripts/test_agent_planning.py
 python3 scripts/test_asr_authorization.py
 python3 scripts/test_ros_backend_goal_ownership.py

@@ -203,14 +203,27 @@ class MCPClient:
         return self.request("tools/list")
 
     def call_tool(self, name, arguments=None, timeout=30.0, authorised=False):
-        """调用工具。isError 不抛异常，返回 {"text": str, "is_error": bool}。"""
+        """按顺序以换行连接所有顶层文本块，返回 text 和 is_error。
+
+        非文本块不进入 text；isError 不抛异常，格式错误的结果抛 MCPClientError。
+        """
         params = {"name": name, "arguments": arguments or {}}
         if authorised and self._control_token:
             params["_meta"] = {"controlToken": self._control_token}
         res = self.request("tools/call", params, timeout=timeout)
-        content = res.get("content") or []
-        text = content[0]["text"] if content and content[0].get("type") == "text" else ""
-        return {"text": text, "is_error": bool(res.get("isError", False))}
+        if (not isinstance(res, dict) or
+                not isinstance(res.get("content"), list) or
+                not isinstance(res.get("isError", False), bool)):
+            raise MCPClientError(-32600, "无效 MCP tools/call 结果")
+        texts = []
+        for block in res["content"]:
+            if not isinstance(block, dict) or not isinstance(block.get("type"), str):
+                raise MCPClientError(-32600, "无效 MCP 工具内容块")
+            if block["type"] == "text":
+                if not isinstance(block.get("text"), str):
+                    raise MCPClientError(-32600, "无效 MCP 工具文本块")
+                texts.append(block["text"])
+        return {"text": "\n".join(texts), "is_error": res.get("isError", False)}
 
     def close(self):
         self._fail_transport("MCP client 已关闭")

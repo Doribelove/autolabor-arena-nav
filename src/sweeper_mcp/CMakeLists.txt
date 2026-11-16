@@ -63,6 +63,7 @@ install(DIRECTORY launch config
 if(CATKIN_ENABLE_TESTING)
   catkin_add_nosetests(scripts/test_mcp_protocol.py)
   catkin_add_nosetests(scripts/test_mcp_transport.py)
+  catkin_add_nosetests(scripts/test_mcp_tool_results.py)
   catkin_add_nosetests(scripts/test_agent_planning.py)
   catkin_add_nosetests(scripts/test_asr_authorization.py)
   catkin_add_nosetests(scripts/test_asr_worker.py)
